@@ -5,30 +5,39 @@
 import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { resolveLine, staticLineIds, type ScriptKey, type Vars } from "./lines";
+import { preparable, resolveLine, type ScriptKey } from "./lines";
+import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import type { Mode } from "../types";
 
-export type Provider = "elevenlabs" | "openai" | "mock";
+export type Provider = "edge" | "elevenlabs" | "openai" | "mock";
 export type VoiceOption = { id: string; name: string; note?: string };
 export type Timing = { s: number; e: number }[];
 export type Meta = { mime: string; words: Timing | null; dur: number | null };
 
 const env = (k: string) => process.env[k]?.trim() || undefined;
 
+/**
+ * Di default la voce è gratuita: le voci neurali italiane di Microsoft Edge ("Leggi ad alta voce").
+ * ElevenLabs e OpenAI restano disponibili mettendo la loro chiave. VOCE_PROVIDER=off la spegne.
+ */
 export function provider(): Provider | null {
-  const forced = env("VOCE_PROVIDER") as Provider | undefined;
+  const forced = env("VOCE_PROVIDER") as Provider | "off" | undefined;
+  if (forced === "off") return null;
   if (forced === "mock") return "mock";
+  if (forced === "edge") return "edge";
   if (forced === "elevenlabs" && env("ELEVENLABS_API_KEY")) return "elevenlabs";
   if (forced === "openai" && env("OPENAI_API_KEY")) return "openai";
   if (env("ELEVENLABS_API_KEY")) return "elevenlabs";
   if (env("OPENAI_API_KEY")) return "openai";
-  return null;
+  return "edge";
 }
 
 const CACHE = path.resolve(/*turbopackIgnore: true*/ env("VOCE_CACHE_DIR") ?? ".voce-cache");
 const EL_MODEL = () => env("ELEVENLABS_MODEL") ?? "eleven_multilingual_v2";
 const OA_MODEL = () => env("OPENAI_TTS_MODEL") ?? "gpt-4o-mini-tts";
 const EL_DEFAULT_VOICE = "JBFqnCBsd6RMkjVDRZzb"; // voce premade "George", narratore caldo
+const EDGE_RATE = () => env("EDGE_RATE") ?? "-8%";
+const EDGE_PITCH = () => env("EDGE_PITCH") ?? "-2%";
 
 /* ---------------- voci disponibili ---------------- */
 
@@ -46,9 +55,39 @@ const OPENAI_VOICES: VoiceOption[] = [
 
 let voicesCache: { at: number; list: VoiceOption[] } | null = null;
 
+const EDGE_FALLBACK: VoiceOption[] = [
+  { id: "it-IT-GiuseppeMultilingualNeural", name: "Giuseppe", note: "maschile, calda e naturale" },
+  { id: "it-IT-DiegoNeural", name: "Diego", note: "maschile" },
+  { id: "it-IT-IsabellaNeural", name: "Isabella", note: "femminile" },
+  { id: "it-IT-ElsaNeural", name: "Elsa", note: "femminile" },
+];
+
+let edgeVoicesCache: { at: number; list: VoiceOption[] } | null = null;
+
+async function edgeVoices(): Promise<VoiceOption[]> {
+  if (edgeVoicesCache && Date.now() - edgeVoicesCache.at < 60 * 60_000) return edgeVoicesCache.list;
+  let list = EDGE_FALLBACK;
+  try {
+    const tts = new MsEdgeTTS();
+    const all = await Promise.race([tts.getVoices(), new Promise<never>((_, ko) => setTimeout(() => ko(new Error("timeout")), 6000))]);
+    const it = all.filter((v) => v.Locale === "it-IT");
+    if (it.length) {
+      const known = new Map(EDGE_FALLBACK.map((v) => [v.id, v]));
+      list = it
+        .map((v) => known.get(v.ShortName) ?? { id: v.ShortName, name: v.ShortName.replace(/^it-IT-|Neural$/g, ""), note: v.Gender === "Male" ? "maschile" : "femminile" })
+        .sort((a, b) => (known.has(b.id) ? 1 : 0) - (known.has(a.id) ? 1 : 0));
+    }
+  } catch {
+    /* lista di riserva */
+  }
+  edgeVoicesCache = { at: Date.now(), list };
+  return list;
+}
+
 export async function listVoices(): Promise<VoiceOption[]> {
   const p = provider();
   if (p === "mock") return [{ id: "mock", name: "Voce di prova" }];
+  if (p === "edge") return edgeVoices();
   if (p === "openai") return OPENAI_VOICES;
   if (p !== "elevenlabs") return [];
   if (voicesCache && Date.now() - voicesCache.at < 10 * 60_000) return voicesCache.list;
@@ -84,6 +123,7 @@ export async function listVoices(): Promise<VoiceOption[]> {
 export async function defaultVoice(): Promise<string> {
   const p = provider();
   if (p === "mock") return "mock";
+  if (p === "edge") return env("EDGE_VOICE") ?? "it-IT-GiuseppeMultilingualNeural";
   if (p === "openai") return env("OPENAI_TTS_VOICE") ?? "cedar";
   return env("ELEVENLABS_VOICE_ID") ?? EL_DEFAULT_VOICE;
 }
@@ -99,8 +139,8 @@ export async function pickVoice(requested?: string): Promise<string> {
 /* ---------------- cache ---------------- */
 
 function hashOf(p: Provider, voice: string, text: string, tone: string) {
-  const model = p === "elevenlabs" ? EL_MODEL() : p === "openai" ? OA_MODEL() : "mock";
-  const extra = p === "openai" ? tone : env("ELEVENLABS_SPEED") ?? "";
+  const model = p === "elevenlabs" ? EL_MODEL() : p === "openai" ? OA_MODEL() : p;
+  const extra = p === "openai" ? tone : p === "edge" ? `${EDGE_RATE()}|${EDGE_PITCH()}` : env("ELEVENLABS_SPEED") ?? "";
   return createHash("sha256").update(JSON.stringify([p, model, voice, text, extra, 2])).digest("hex");
 }
 
@@ -202,9 +242,97 @@ async function generate(
   text: string,
   o: { voice: string; tone: string; prev?: string; next?: string }
 ): Promise<{ audio: Buffer; meta: Meta }> {
+  if (p === "edge") return edge(text, o);
   if (p === "elevenlabs") return elevenlabs(text, o);
   if (p === "openai") return openai(text, o);
   return mock(text);
+}
+
+const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Voci neurali di Microsoft Edge: gratis, con i tempi di ogni parola per i sottotitoli. */
+async function edge(text: string, o: { voice: string }) {
+  const tts = new MsEdgeTTS({ connectionTimeoutMs: 10000, synthesisTimeoutMs: 30000 });
+  try {
+    await tts.setMetadata(o.voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3, { wordBoundaryEnabled: true });
+    const { audioStream, metadataStream } = tts.toStream(xml(text), { rate: EDGE_RATE(), pitch: EDGE_PITCH() });
+    const chunks: Buffer[] = [];
+    const bounds: EdgeBoundary[] = [];
+    metadataStream?.on("data", (d: Buffer) => bounds.push(...parseEdgeMetadata(d)));
+    metadataStream?.on("error", () => {});
+    await new Promise<void>((ok, ko) => {
+      const t = setTimeout(() => ko(new Error("Edge: tempo scaduto")), 45000);
+      audioStream.on("data", (c: Buffer) => chunks.push(Buffer.from(c)));
+      audioStream.on("end", () => (clearTimeout(t), ok()));
+      audioStream.on("close", () => (clearTimeout(t), ok()));
+      audioStream.on("error", (e: Error) => (clearTimeout(t), ko(e)));
+    });
+    const audio = Buffer.concat(chunks);
+    if (audio.length < 500) throw new Error("Edge: audio vuoto");
+    const words = alignBoundaries(text, bounds);
+    const last = bounds[bounds.length - 1];
+    return { audio, meta: { mime: "audio/mpeg", words, dur: last ? last.s + last.d + 0.3 : null } as Meta };
+  } finally {
+    try {
+      tts.close();
+    } catch {
+      /* già chiuso */
+    }
+  }
+}
+
+export type EdgeBoundary = { text: string; s: number; d: number };
+
+/** I metadati di Edge: {"Metadata":[{"Type":"WordBoundary","Data":{"Offset":..,"Duration":..,"text":{"Text":".."}}}]}, tempi in 100 ns. */
+export function parseEdgeMetadata(d: Buffer | string): EdgeBoundary[] {
+  const out: EdgeBoundary[] = [];
+  const raw = d.toString();
+  for (const part of raw.split(/(?<=\})\s*(?=\{)/)) {
+    try {
+      const j = JSON.parse(part) as { Metadata?: { Type: string; Data: { Offset: number; Duration: number; text?: { Text?: string } } }[] };
+      for (const m of j.Metadata ?? []) {
+        if (m.Type !== "WordBoundary") continue;
+        out.push({ text: m.Data.text?.Text ?? "", s: m.Data.Offset / 1e7, d: m.Data.Duration / 1e7 });
+      }
+    } catch {
+      /* pezzo non JSON */
+    }
+  }
+  return out;
+}
+
+const norm = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+/** Abbina le parole di Edge (senza punteggiatura) alle nostre parole (text.split(/\s+/)). */
+export function alignBoundaries(text: string, bounds: EdgeBoundary[]): Timing | null {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (!bounds.length) return null;
+  const times: ({ s: number; e: number } | null)[] = words.map(() => null);
+  let bi = 0;
+  for (let wi = 0; wi < words.length && bi < bounds.length; wi++) {
+    const w = norm(words[wi]);
+    if (!w) continue;
+    // cerca il prossimo confine che corrisponde a questa parola (o la contiene)
+    let k = bi;
+    while (k < bounds.length && k < bi + 4 && !(norm(bounds[k].text) && (w.includes(norm(bounds[k].text)) || norm(bounds[k].text).includes(w)))) k++;
+    if (k >= bounds.length || k >= bi + 4) continue;
+    const b = bounds[k];
+    times[wi] = { s: b.s, e: b.s + b.d };
+    bi = k + 1;
+    // parole unite ("dall'altra" può arrivare in due pezzi): estendi
+    while (bi < bounds.length && w.endsWith(norm(bounds[bi].text)) && norm(bounds[bi].text) && !w.startsWith(norm(bounds[bi].text))) {
+      times[wi]!.e = bounds[bi].s + bounds[bi].d;
+      bi++;
+    }
+  }
+  // riempi i buchi con l'ultimo tempo noto
+  let last = { s: 0.05, e: 0.1 };
+  const out: Timing = times.map((t) => {
+    if (t) last = t;
+    return t ?? { s: last.e, e: last.e + 0.05 };
+  });
+  const found = times.filter(Boolean).length;
+  return found >= Math.max(1, Math.floor(words.length * 0.5)) ? out : null;
 }
 
 async function elevenlabs(text: string, o: { voice: string; prev?: string; next?: string }) {
@@ -325,15 +453,15 @@ const preparing = new Set<string>();
 
 /** Genera in sottofondo tutte le battute fisse di un copione che non sono ancora in cache. */
 export async function prepare(key: ScriptKey, mode: Mode, voice: string): Promise<{ total: number; started: boolean }> {
-  const ids = staticLineIds(key);
+  const items = preparable(key);
   const tag = `${key}|${mode}|${voice}`;
-  if (preparing.has(tag) || !provider()) return { total: ids.length, started: false };
+  if (preparing.has(tag) || !provider()) return { total: items.length, started: false };
   preparing.add(tag);
   (async () => {
     try {
       let fails = 0;
-      for (const id of ids) {
-        const r = resolveLine(id, mode, {} as Vars);
+      for (const { id, vars } of items) {
+        const r = resolveLine(id, mode, vars);
         if (!r) continue;
         const out = await synthLine(r.text, { voice, tone: r.tone, prev: r.prev, next: r.next, dynamic: false, ip: "prepara" });
         fails = "error" in out ? fails + 1 : 0;
@@ -343,5 +471,5 @@ export async function prepare(key: ScriptKey, mode: Mode, voice: string): Promis
       preparing.delete(tag);
     }
   })();
-  return { total: ids.length, started: true };
+  return { total: items.length, started: true };
 }

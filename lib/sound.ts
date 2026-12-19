@@ -302,6 +302,167 @@ function makeLayer(kind: Amb): Layer | null {
       });
       break;
     }
+    case "rain": {
+      level = 0.5;
+      // fruscio continuo della pioggia
+      const hp = c.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 900;
+      const lp = c.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 7000;
+      const hiss = c.createGain();
+      hiss.gain.value = 0.11;
+      loopNoise().connect(hp).connect(lp).connect(hiss).connect(out);
+      // gocce intorno, da tutte le direzioni
+      every(() => {
+        const t = c.currentTime + 0.01;
+        const p = panner(c, (Math.random() - 0.5) * 6, Math.random() * 2 - 0.5, (Math.random() - 0.5) * 6);
+        p.connect(out);
+        const o = c.createOscillator();
+        o.type = "sine";
+        const f = 1400 + Math.random() * 2600;
+        o.frequency.setValueAtTime(f, t);
+        o.frequency.exponentialRampToValueAtTime(f * 0.6, t + 0.05);
+        const g = c.createGain();
+        env(g, t, 0.05 + Math.random() * 0.06, 0.002, 0.06);
+        o.connect(g).connect(p);
+        o.start(t);
+        o.stop(t + 0.1);
+        return 60 + Math.random() * 220;
+      });
+      // un pianoforte lontano, da una finestra aperta
+      const win = panner(c, 2.5, 2.5, -3);
+      const wlp = c.createBiquadFilter();
+      wlp.type = "lowpass";
+      wlp.frequency.value = 2200;
+      wlp.connect(win).connect(out);
+      const scale = [293.66, 329.63, 369.99, 440, 493.88, 587.33, 659.25, 739.99];
+      every(() => {
+        const t = c.currentTime + 0.05;
+        const notes = Math.random() < 0.4 ? 2 : 1;
+        for (let k = 0; k < notes; k++) {
+          const f = scale[Math.floor(Math.random() * scale.length)];
+          for (const [m, a] of [
+            [1, 0.16],
+            [2, 0.05],
+            [3, 0.02],
+          ]) {
+            const o = c.createOscillator();
+            o.type = "triangle";
+            o.frequency.value = f * m;
+            const g = c.createGain();
+            env(g, t + k * 0.18, a, 0.006, 2.4);
+            o.connect(g).connect(wlp);
+            o.start(t + k * 0.18);
+            o.stop(t + k * 0.18 + 2.6);
+          }
+        }
+        return 900 + Math.random() * 1800;
+      });
+      break;
+    }
+    case "forest": {
+      level = 0.5;
+      // foglie mosse dal vento, a folate
+      const bp = c.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = 3200;
+      bp.Q.value = 0.6;
+      const amp = c.createGain();
+      amp.gain.value = 0.05;
+      const lfo = c.createOscillator();
+      lfo.frequency.value = 0.11;
+      const lg = c.createGain();
+      lg.gain.value = 0.04;
+      lfo.connect(lg).connect(amp.gain);
+      lfo.start();
+      stops.push(() => lfo.stop());
+      loopNoise().connect(bp).connect(amp).connect(out);
+      // grilli a destra e a sinistra
+      for (const x of [-3, 3.5]) {
+        const p = panner(c, x, -0.5, -1.5);
+        p.connect(out);
+        every(() => {
+          const t = c.currentTime + 0.02;
+          const f = 4300 + Math.random() * 400;
+          for (let k = 0; k < 3; k++) {
+            const o = c.createOscillator();
+            o.type = "sine";
+            o.frequency.value = f;
+            const g = c.createGain();
+            env(g, t + k * 0.055, 0.035, 0.004, 0.035);
+            o.connect(g).connect(p);
+            o.start(t + k * 0.055);
+            o.stop(t + k * 0.055 + 0.06);
+          }
+          return 500 + Math.random() * 900;
+        });
+      }
+      // un gufo, ogni tanto, lontano
+      const owl = panner(c, -4, 3, -5);
+      owl.connect(out);
+      every(() => {
+        const t = c.currentTime + 0.05;
+        if (Math.random() < 0.5) {
+          for (const [dt, f] of [
+            [0, 392],
+            [0.45, 370],
+          ]) {
+            const o = c.createOscillator();
+            o.type = "sine";
+            o.frequency.value = f;
+            const g = c.createGain();
+            env(g, t + dt, 0.06, 0.06, 0.32);
+            o.connect(g).connect(owl);
+            o.start(t + dt);
+            o.stop(t + dt + 0.5);
+          }
+        }
+        return 7000 + Math.random() * 6000;
+      });
+      break;
+    }
+    case "sea": {
+      level = 0.55;
+      // onde: rumore filtrato che sale e scende come un respiro
+      const lp = c.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 500;
+      const swell = c.createGain();
+      swell.gain.value = 0.02;
+      loopNoise().connect(lp).connect(swell).connect(out);
+      const foam = c.createBiquadFilter();
+      foam.type = "highpass";
+      foam.frequency.value = 2500;
+      const fg = c.createGain();
+      fg.gain.value = 0.0;
+      loopNoise().connect(foam).connect(fg).connect(panner(c, 0, -1, -2)).connect(out);
+      every(() => {
+        const t = c.currentTime + 0.05;
+        const len = 6 + Math.random() * 3;
+        swell.gain.cancelScheduledValues(t);
+        swell.gain.setValueAtTime(0.02, t);
+        swell.gain.linearRampToValueAtTime(0.16, t + len * 0.45);
+        swell.gain.linearRampToValueAtTime(0.02, t + len);
+        lp.frequency.setValueAtTime(400, t);
+        lp.frequency.linearRampToValueAtTime(1100, t + len * 0.45);
+        lp.frequency.linearRampToValueAtTime(400, t + len);
+        fg.gain.setValueAtTime(0, t + len * 0.35);
+        fg.gain.linearRampToValueAtTime(0.03, t + len * 0.5);
+        fg.gain.linearRampToValueAtTime(0, t + len * 0.85);
+        return len * 1000;
+      });
+      // il piccolo fuoco sulla riva, a destra
+      const fire = panner(c, 2.5, -0.5, -2.5);
+      fire.connect(out);
+      every(() => {
+        const t = c.currentTime + 0.01;
+        noiseBurst(c, fire, t, 0.004 + Math.random() * 0.01, "highpass", 2000 + Math.random() * 2500, 0.7, 0.02 + Math.random() * 0.05);
+        return 60 + Math.random() * 300;
+      });
+      break;
+    }
     case "pad": {
       level = 0.06;
       const lp = c.createBiquadFilter();

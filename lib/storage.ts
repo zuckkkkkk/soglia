@@ -22,6 +22,9 @@ export type Journey = {
   trovato?: string;
   lasciato?: string;
   disegno?: string;
+  luogo?: string;
+  figura?: string;
+  incontro?: string;
   ricevuta?: { chiave: string; da?: string };
 };
 

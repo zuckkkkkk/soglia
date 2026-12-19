@@ -54,8 +54,8 @@ export const primaPorta: Script = {
         ),
         say(
           sp(
-            "Vorrà dire che la porta ti chiede di fare qualcosa: toccare, disegnare, bussare.",
-            "Vorrà dire che la porta vi chiede di fare qualcosa: toccare, disegnare, bussare."
+            "Vorrà dire che la storia ha bisogno di te: di una scelta, di un gesto, di una parola.",
+            "Vorrà dire che la storia ha bisogno di voi: di una scelta, di un gesto, di una parola."
           ),
           1200
         ),
@@ -176,23 +176,28 @@ export const primaPorta: Script = {
       title: "LA LANTERNA",
       amb: ["room", "wind", "crackle"],
       reverb: 0.25,
-      tone: "caldo, complice, un filo di sorriso",
+      tone: "caldo, poi preoccupato, confidenziale",
       beats: [
-        say(sp("{nome}. Mi piace.", "{nome}. Mi piacciono."), 800),
-        say("Ah, una cosa su questa lanterna: la sua luce a volte cala, e a volte cresce.", 500),
+        say(sp("{nome}. Mi piace.", "{nome}. Mi piacciono."), 900),
         say(
           sp(
-            "Non so bene perché. So solo che dovevo dirtelo.",
-            "Non so bene perché. So solo che dovevo dirvelo."
+            "Adesso ti dico una cosa, e tu non spaventarti.",
+            "Adesso vi dico una cosa, e voi non spaventatevi."
           ),
-          1200
+          600
         ),
-        say("In questo corridoio ci sono tante porte, ma una sola è quella giusta."),
-        say(sp("Per trovarla ti serve la lanterna.", "Per trovarla vi serve la lanterna."), 600),
+        { fx: "dim" },
+        say("Questa lanterna si sta spegnendo. Guarda la fiamma: trema.", 1200),
+        say("Ogni porta di questo corridoio custodisce il ricordo di qualcuno che è passato di qui.", 500),
+        say("Ma il corridoio, piano piano, dimentica. E ogni volta che dimentica, la mia luce si fa più piccola.", 900),
+        say("Per riaccenderla serve una scintilla. E le scintille si trovano solo dall'altra parte delle porte.", 700),
+        say("Io non posso attraversarle: le porte si aprono soltanto per chi ha un nome.", 500),
+        say(sp("E tu, adesso, un nome ce l'hai.", "E voi, adesso, un nome ce l'avete."), 1200),
+        say(sp("Una sola di queste porte è la tua.", "Una sola di queste porte è la vostra."), 600),
         say(
           sp(
-            "Al rintocco apri gli occhi e muovi la luce lungo la parete. Oppure tienili chiusi, e segui il suono: più ti avvicini, più la porta si fa sentire.",
-            "Al rintocco aprite gli occhi e muovete la luce lungo la parete. Oppure teneteli chiusi, e seguite il suono: più vi avvicinate, più la porta si fa sentire."
+            "Al rintocco apri gli occhi e cercala con la lanterna. Oppure tienili chiusi, e segui il suono: più ti avvicini, più la porta si fa sentire.",
+            "Al rintocco aprite gli occhi e cercatela con la lanterna. Oppure teneteli chiusi, e seguite il suono: più vi avvicinate, più la porta si fa sentire."
           )
         ),
       ],
@@ -267,7 +272,14 @@ export const primaPorta: Script = {
       tone: "sottovoce, quasi un segreto",
       beats: [
         say(sp("Hai sentito?", "Avete sentito?"), 900),
-        say("Qualcuno, o qualcosa, ha risposto.", 1600),
+        say("Qualcuno, o qualcosa, ha risposto.", 1200),
+        say(
+          sp(
+            "Non aver paura. Chi bussa dall'altra parte è solo curioso, come te.",
+            "Non abbiate paura. Chi bussa dall'altra parte è solo curioso, come voi."
+          ),
+          900
+        ),
         say(sp("Allora te lo chiedo: la apri?", "Allora ve lo chiedo: la aprite?")),
       ],
       ask: { type: "door", label: "LA PORTA", yes: "maniglia", no: "calma" },
@@ -287,43 +299,369 @@ export const primaPorta: Script = {
         label: "GIRA LA MANIGLIA",
         title: sp("Gira la maniglia: fai un mezzo giro con il dito.", "Girate la maniglia: un mezzo giro con il dito."),
       },
-      next: "oltre",
+      next: "soglia",
     },
     {
-      id: "oltre",
-      title: "OLTRE LA PORTA",
-      amb: ["pad"],
-      reverb: 0.4,
-      tone: "lento, aperto, pieno di spazio",
+      id: "soglia",
+      title: "LA SOGLIA",
+      amb: ["wind", "pad"],
+      reverb: 0.35,
+      tone: "solenne ma affettuoso, lento",
       beats: [
-        say(sp("Stavolta non posso venire con te.", "Stavolta non posso venire con voi."), 500),
+        say("La porta si apre, e dall'altra parte arriva un'aria diversa.", 300),
+        { fx: "whoosh" },
+        pause(1400),
+        say(sp("Prima che tu vada, ascoltami bene.", "Prima che andiate, ascoltatemi bene."), 700),
         say(
           sp(
-            "Ma ti basta attraversare la porta, e fidarti di quello che immagini.",
-            "Ma vi basta attraversare la porta, e fidarvi di quello che immaginate."
+            "Dall'altra parte il tempo scorre in un altro modo. Io ti aspetto qui, con la lanterna.",
+            "Dall'altra parte il tempo scorre in un altro modo. Io vi aspetto qui, con la lanterna."
+          ),
+          700
+        ),
+        say(
+          sp(
+            "Se ti perdi, cerca la mia luce: la vedrai sempre, anche a occhi chiusi.",
+            "Se vi perdete, cercate la mia luce: la vedrete sempre, anche a occhi chiusi."
+          ),
+          900
+        ),
+        say(sp("Fai un passo oltre la soglia.", "Fate un passo oltre la soglia."), 200),
+        { fx: "steps" },
+        pause(2800),
+        say(sp("Ecco. Sei dall'altra parte. Ma dove?", "Ecco. Siete dall'altra parte. Ma dove?"), 800),
+        say(
+          sp(
+            "Al rintocco, scegli che cosa vedi per primo.",
+            "Al rintocco, scegliete insieme che cosa vedete per primo."
+          )
+        ),
+      ],
+      ask: {
+        type: "choice",
+        label: "DALL'ALTRA PARTE",
+        key: "luogo",
+        title: sp("Che cosa vedi per primo?", "Che cosa vedete per primo?"),
+        options: [
+          { value: "pioggia", label: "Una città sotto la pioggia", goto: "pioggia" },
+          { value: "bosco", label: "Un bosco pieno di lanterne", goto: "bosco" },
+          { value: "mare", label: "Una spiaggia, di notte", goto: "mare" },
+          { value: "mio", label: sp("Un posto che conosco solo io", "Un posto tutto nostro"), goto: "mio" },
+        ],
+      },
+    },
+    {
+      id: "pioggia",
+      title: "LA CITTÀ",
+      branch: true,
+      amb: ["rain"],
+      reverb: 0.35,
+      tone: "notturno, avvolgente, con calma",
+      beats: [
+        say("Una città, di notte. Sta piovendo.", 900),
+        say(
+          sp(
+            "Ma è una pioggia tiepida, che non bagna davvero: ti accarezza.",
+            "Ma è una pioggia tiepida, che non bagna davvero: vi accarezza."
+          ),
+          900
+        ),
+        say("Le strade sono lucide, e ci si specchiano le finestre accese.", 900),
+        say("Da qualche parte, in alto, qualcuno suona un pianoforte con la finestra aperta.", 1400),
+        say(
+          sp(
+            "Cammini piano. I tuoi passi fanno un rumore piccolo, sulle pietre bagnate.",
+            "Camminate piano. I vostri passi fanno un rumore piccolo, sulle pietre bagnate."
+          )
+        ),
+        pause(4000),
+        say(sp("Svolti un angolo, e arrivi in una piazza vuota.", "Svoltate un angolo, e arrivate in una piazza vuota."), 900),
+        say("Al centro, sotto l'unico lampione, c'è qualcuno.", 900),
+      ],
+      next: "incontro",
+    },
+    {
+      id: "bosco",
+      title: "IL BOSCO",
+      branch: true,
+      amb: ["forest"],
+      reverb: 0.3,
+      tone: "meravigliato, sottovoce, come in una chiesa",
+      beats: [
+        say("Un bosco. Alberi così alti che non se ne vede la cima.", 900),
+        say("E dai rami pendono migliaia di lanterne di carta, appese come frutti.", 900),
+        say("Ognuna ha una fiamma di un colore diverso. Nessuna è uguale all'altra, proprio come le porte.", 1200),
+        say(sp("Sotto i piedi senti il muschio, morbido e umido.", "Sotto i piedi sentite il muschio, morbido e umido."), 900),
+        say("Tra le foglie cantano i grilli. Ogni tanto una lanterna oscilla, come se qualcuno ci avesse soffiato sopra."),
+        pause(4000),
+        say(sp("Segui un sentiero di luce fino a una radura.", "Seguite un sentiero di luce fino a una radura."), 900),
+        say("Al centro della radura c'è qualcuno.", 900),
+      ],
+      next: "incontro",
+    },
+    {
+      id: "mare",
+      title: "LA SPIAGGIA",
+      branch: true,
+      amb: ["sea"],
+      reverb: 0.3,
+      tone: "calmo, ampio, come il respiro del mare",
+      beats: [
+        say("Una spiaggia, di notte.", 900),
+        say(
+          sp(
+            "La sabbia è fresca sotto i piedi, e scricchiola appena quando ti muovi.",
+            "La sabbia è fresca sotto i piedi, e scricchiola appena quando vi muovete."
           ),
           900
         ),
         say(
           sp(
-            "Puoi raccontarlo ad alta voce, oppure tenerlo per te.",
-            "Potete raccontarvelo ad alta voce, oppure tenerlo per voi."
-          )
+            "Il mare è calmo, liscio come uno specchio, e riflette stelle che non hai mai visto.",
+            "Il mare è calmo, liscio come uno specchio, e riflette stelle che non avete mai visto."
+          ),
+          1200
         ),
+        say("Le onde arrivano piano, si ritirano, tornano. Come un respiro."),
+        pause(4500),
+        say("In fondo alla spiaggia c'è un piccolo fuoco acceso.", 700),
+        say(sp("Ti avvicini.", "Vi avvicinate."), 1200),
+        say("Accanto al fuoco c'è qualcuno.", 900),
+      ],
+      next: "incontro",
+    },
+    {
+      id: "mio",
+      title: "UN POSTO SEGRETO",
+      branch: true,
+      amb: ["pad"],
+      reverb: 0.3,
+      tone: "lento, intimo, con molto spazio tra le frasi",
+      beats: [
+        say(sp("Un posto che conosci solo tu.", "Un posto tutto vostro."), 900),
+        say(sp("Non dirmi ancora dov'è. Guardalo e basta.", "Non ditemi ancora dov'è. Guardatelo e basta."), 1200),
+        say("Che luce c'è? È giorno, è notte, è un'ora che non esiste?"),
+        pause(5000),
+        say(sp("Che rumori senti? Che odore ha l'aria?", "Che rumori sentite? Che odore ha l'aria?")),
+        pause(5000),
         say(
           sp(
-            "Prenditi tutto il tempo che vuoi. Quando hai finito, torna qui da me e tocca la lanterna.",
-            "Prendetevi tutto il tempo che volete. Quando avete finito, tornate qui da me e toccate la lanterna."
+            "Fai qualche passo. Tocca qualcosa: questo posto è vero quanto vuoi tu.",
+            "Fate qualche passo. Toccate qualcosa: questo posto è vero quanto volete voi."
+          )
+        ),
+        pause(5000),
+        say(sp("E adesso guarda bene: qui c'è qualcun altro.", "E adesso guardate bene: qui c'è qualcun altro."), 900),
+      ],
+      next: "incontro",
+    },
+    {
+      id: "incontro",
+      title: "L'INCONTRO",
+      reverb: 0.3,
+      tone: "sospeso, curioso",
+      beats: [
+        say(
+          sp(
+            "Non riesci ancora a vedere bene chi è: la luce è poca.",
+            "Non riuscite ancora a vedere bene chi è: la luce è poca."
           ),
-          600
+          900
+        ),
+        say(sp("Al rintocco, dimmi chi ti sta aspettando.", "Al rintocco, ditemi chi vi sta aspettando.")),
+      ],
+      ask: {
+        type: "choice",
+        label: "L'INCONTRO",
+        key: "figura",
+        title: sp("Chi ti aspetta?", "Chi vi aspetta?"),
+        options: [
+          { value: "bambino", label: "Un bambino con un aquilone", goto: "bambino" },
+          { value: "vecchia", label: "Una vecchia che vende chiavi", goto: "vecchia" },
+          { value: "volpe", label: "Una volpe con gli occhi accesi", goto: "volpe" },
+        ],
+      },
+    },
+    {
+      id: "bambino",
+      title: "IL BAMBINO",
+      branch: true,
+      reverb: 0.28,
+      tone: "tenero, con un sorriso nella voce",
+      beats: [
+        say("È un bambino. Tiene in mano il filo di un aquilone, ma l'aquilone è a terra, afflosciato.", 900),
+        say(sp("Ti guarda, serio serio, e ti dice:", "Vi guarda, serio serio, e vi dice:"), 400),
+        say("«L'aquilone non vola più. Da quando ho dimenticato come si ride, qui non c'è più vento.»", 900),
+        say(
+          sp(
+            "«Mi aiuti? Dimmi una cosa che ti fa ridere. Una qualsiasi.»",
+            "«Mi aiutate? Ditemi una cosa che vi fa ridere. Una qualsiasi.»"
+          )
         ),
       ],
       ask: {
+        type: "question",
+        label: "IL BAMBINO",
+        field: "incontro",
+        title: sp("Una cosa che ti fa ridere", "Una cosa che vi fa ridere"),
+      },
+      next: "bambino2",
+    },
+    {
+      id: "bambino2",
+      title: "IL BAMBINO",
+      branch: true,
+      reverb: 0.28,
+      tone: "tenero, poi pieno di meraviglia",
+      beats: [
+        say("Il bambino ci pensa un attimo. Poi scoppia a ridere.", 900),
+        say("E proprio in quel momento si alza il vento.", 300),
+        { fx: "whoosh" },
+        pause(900),
+        say("L'aquilone si solleva da terra, sale, sale, e lassù, dove nessuno arriva, si accende una piccola luce.", 1200),
+        say(
+          sp(
+            "Il bambino tira giù il filo e te lo mette in mano. All'altro capo, la luce scende piano verso di te.",
+            "Il bambino tira giù il filo e ve lo mette in mano. All'altro capo, la luce scende piano verso di voi."
+          ),
+          900
+        ),
+        say(sp("«Tienila tu,» dice. «A me basta il vento.»", "«Tenetela voi,» dice. «A me basta il vento.»"), 1200),
+      ],
+      next: "scintilla",
+    },
+    {
+      id: "vecchia",
+      title: "LA VENDITRICE DI CHIAVI",
+      branch: true,
+      reverb: 0.28,
+      tone: "misterioso, gentile",
+      beats: [
+        say("È una donna anziana, seduta su uno sgabello. Davanti a lei, su un panno, ci sono centinaia di chiavi.", 900),
+        say("Chiavi di ferro, d'ottone, di legno. Una sembra fatta di ghiaccio.", 900),
+        say(
+          sp(
+            "«Ognuna apre una cosa che qualcuno ha perso,» ti dice, senza alzare gli occhi.",
+            "«Ognuna apre una cosa che qualcuno ha perso,» vi dice, senza alzare gli occhi."
+          ),
+          700
+        ),
+        say(
+          sp(
+            "«E tu? Che cosa hai perso? Non serve che sia un oggetto.»",
+            "«E voi? Che cosa avete perso? Non serve che sia un oggetto.»"
+          )
+        ),
+      ],
+      ask: {
+        type: "question",
+        label: "LA VENDITRICE DI CHIAVI",
+        field: "incontro",
+        title: sp("Che cosa hai perso?", "Che cosa avete perso?"),
+      },
+      next: "vecchia2",
+    },
+    {
+      id: "vecchia2",
+      title: "LA VENDITRICE DI CHIAVI",
+      branch: true,
+      reverb: 0.28,
+      tone: "misterioso, gentile",
+      beats: [
+        say("La donna annuisce, come se lo sapesse già.", 900),
+        say(
+          sp(
+            "Passa le dita sulle chiavi, ne sceglie una piccola, e te la porge.",
+            "Passa le dita sulle chiavi, ne sceglie una piccola, e ve la porge."
+          ),
+          900
+        ),
+        say("È tiepida. E dentro l'anello della chiave, piccola come un seme, brilla una luce.", 1200),
+        say(
+          sp(
+            "«Non ti restituirà quello che hai perso,» dice. «Ma ti aiuterà a non perdere la strada.»",
+            "«Non vi restituirà quello che avete perso,» dice. «Ma vi aiuterà a non perdere la strada.»"
+          ),
+          1200
+        ),
+      ],
+      next: "scintilla",
+    },
+    {
+      id: "volpe",
+      title: "LA VOLPE",
+      branch: true,
+      reverb: 0.28,
+      tone: "basso, gentile, un po' magico",
+      beats: [
+        say("È una volpe. Seduta, con la coda intorno alle zampe. Ha gli occhi accesi come due piccole lanterne.", 900),
+        say(sp("«Ti stavo aspettando, {nome},» dice.", "«Vi stavo aspettando, {nome},» dice."), 600),
+        say("Ha una voce bassa, gentile.", 500),
+        say("«Qui le cose esistono finché qualcuno le pensa.»", 700),
+        say(
+          sp(
+            "«Dimmi il nome di una persona a cui vuoi bene. Solo il nome.»",
+            "«Ditemi il nome di una persona a cui volete bene. Uno a testa.»"
+          )
+        ),
+      ],
+      ask: {
+        type: "question",
+        label: "LA VOLPE",
+        field: "incontro",
+        title: sp("Una persona a cui vuoi bene", "Le persone a cui volete bene"),
+      },
+      next: "volpe2",
+    },
+    {
+      id: "volpe2",
+      title: "LA VOLPE",
+      branch: true,
+      reverb: 0.28,
+      tone: "basso, gentile, un po' magico",
+      beats: [
+        say("La volpe chiude gli occhi, come per ascoltare meglio.", 900),
+        say("Poi soffia piano, e dal suo respiro nasce una piccola luce, che resta sospesa nell'aria.", 1200),
+        say(
+          sp(
+            "«Ecco,» dice. «Le persone a cui vuoi bene fanno luce anche quando non ci sono. Portala con te.»",
+            "«Ecco,» dice. «Le persone a cui volete bene fanno luce anche quando non ci sono. Portatela con voi.»"
+          ),
+          1200
+        ),
+      ],
+      next: "scintilla",
+    },
+    {
+      id: "scintilla",
+      title: "LA SCINTILLA",
+      reverb: 0.3,
+      tone: "commosso, raccolto",
+      beats: [
+        say(sp("Adesso, tra le tue mani, c'è una scintilla.", "Adesso, tra le vostre mani, c'è una scintilla."), 800),
+        say("È calda. Pesa quanto un respiro.", 1200),
+        say(
+          sp(
+            "Tienila stretta, e guardati intorno un'ultima volta.",
+            "Tenetela stretta, e guardatevi intorno un'ultima volta."
+          )
+        ),
+        pause(5000),
+        say(
+          sp(
+            "Lontano, dietro di te, c'è una luce che conosci. È la mia lanterna.",
+            "Lontano, dietro di voi, c'è una luce che conoscete. È la mia lanterna."
+          ),
+          700
+        ),
+        say(sp("È ora di tornare. Seguila.", "È ora di tornare. Seguitela."), 600),
+      ],
+      ask: {
         type: "touch",
-        label: "OLTRE LA PORTA",
+        label: "LA STRADA DEL RITORNO",
         title: sp(
-          "Attraversa la porta. Fidati di quello che immagini.",
-          "Attraversate la porta. Fidatevi di quello che immaginate."
+          "Segui la luce del Custode. Quando te la senti, tocca la lanterna.",
+          "Seguite la luce del Custode. Quando ve la sentite, toccate la lanterna."
         ),
         button: "TOCCA LA LANTERNA PER TORNARE",
       },
@@ -336,28 +674,15 @@ export const primaPorta: Script = {
       reverb: 0.25,
       tone: "contento, affettuoso",
       beats: [
-        say(sp("Ah, eccoti.", "Ah, eccovi."), 700),
+        say(sp("Ah, eccoti.", "Ah, eccovi."), 800),
+        say("{eco}", 700),
+        say(sp("E tra le mani hai {dono}.", "E tra le mani avete {dono}."), 900),
+        say("Una scintilla vera. Non ci speravo più.", 900),
+        say("Guarda la lanterna: è quasi spenta.", 700),
         say(
           sp(
-            "Muoio dalla curiosità di sapere cosa hai trovato, ma me lo racconterai dopo.",
-            "Muoio dalla curiosità di sapere cosa avete trovato, ma me lo racconterete dopo."
-          ),
-          700
-        ),
-        say(
-          sp(
-            "C'è qualcos'altro che noti? Un suono, un odore, una sensazione?",
-            "C'è qualcos'altro che notate? Un suono, un odore, una sensazione?"
-          )
-        ),
-        pause(7000),
-        say("Bene.", 700),
-        { fx: "brighten" },
-        say("Guarda: la lanterna vuole crescere. Credo che sia ora di andare.", 600),
-        say(
-          sp(
-            "Al rintocco, soffiaci sopra. Piano, come su una candela che non vuoi spegnere.",
-            "Al rintocco, soffiateci sopra. Piano, come su una candela che non volete spegnere."
+            "Al rintocco, mettici dentro la scintilla: soffiaci sopra. Piano, come su una candela che non vuoi spegnere.",
+            "Al rintocco, metteteci dentro la scintilla: soffiateci sopra. Piano, come su una candela che non volete spegnere."
           )
         ),
       ],
@@ -371,6 +696,49 @@ export const primaPorta: Script = {
       },
     },
     {
+      id: "memoria",
+      title: "IL CUSTODE RICORDA",
+      amb: ["room", "crackle", "pad"],
+      reverb: 0.28,
+      tone: "emozionato, lento, come chi ritrova un ricordo",
+      beats: [
+        say("Oh.", 900),
+        say("Guarda come brucia.", 1400),
+        say("Adesso... adesso ricordo.", 1200),
+        say("Tanto tempo fa anch'io sono arrivato in questo corridoio senza un nome.", 800),
+        say(
+          sp(
+            "Ho aperto una porta, come te. E dall'altra parte ho trovato una cosa così bella che non sono più voluto tornare indietro del tutto.",
+            "Ho aperto una porta, come voi. E dall'altra parte ho trovato una cosa così bella che non sono più voluto tornare indietro del tutto."
+          ),
+          900
+        ),
+        say("Così sono rimasto qui, a metà strada, a fare luce per chi veniva dopo.", 800),
+        say(
+          sp(
+            "Me n'ero dimenticato. La tua scintilla me l'ha ricordato.",
+            "Me n'ero dimenticato. La vostra scintilla me l'ha ricordato."
+          ),
+          1200
+        ),
+        say("Grazie, {nome}.", 1400),
+        say(
+          sp(
+            "La tua porta, adesso, resterà socchiusa. Chi passerà di qui dopo di te troverà un po' più di luce.",
+            "La vostra porta, adesso, resterà socchiusa. Chi passerà di qui dopo di voi troverà un po' più di luce."
+          ),
+          900
+        ),
+        say(
+          sp(
+            "Ma ora devi andare. La tua sedia ti aspetta.",
+            "Ma ora dovete andare. Le vostre sedie vi aspettano."
+          ),
+          900
+        ),
+      ],
+    },
+    {
       id: "bianco",
       title: "LA LUCE",
       amb: [],
@@ -378,7 +746,7 @@ export const primaPorta: Script = {
       tone: "quasi sussurrato, pieno di luce",
       beats: [
         { fx: "white" },
-        say("Adesso la luce è fortissima.", 400),
+        say("La lanterna si accende tutta.", 400),
         say("È bianca, accecante.", 400),
         say("Bianca, senza fine.", 1600),
         say(
@@ -407,11 +775,11 @@ export const primaPorta: Script = {
       reverb: 0.12,
       tone: "grato, sereno, colloquiale",
       beats: [
-        say("Grazie per averci provato davvero.", 500),
+        say(sp("Eccoti di nuovo qui.", "Eccovi di nuovo qui."), 500),
         say(
           sp(
-            "Mi piacerebbe tanto sapere cosa hai visto, quindi ti faccio solo due domande.",
-            "Mi piacerebbe tanto sapere cosa avete visto, quindi vi faccio solo due domande."
+            "Mi piacerebbe tanto sapere com'è andata, quindi ti faccio solo due domande.",
+            "Mi piacerebbe tanto sapere com'è andata, quindi vi faccio solo due domande."
           ),
           600
         ),
@@ -440,8 +808,8 @@ export const primaPorta: Script = {
         say("E adesso, l'altra domanda.", 600),
         say(
           sp(
-            "Se potessi lasciare a qualcun altro una cosa che hai incontrato,",
-            "Se poteste lasciare a qualcun altro una cosa che avete incontrato,"
+            "La tua porta resterà socchiusa per chi verrà dopo. Se potessi lasciare lì una cosa che hai incontrato,",
+            "La vostra porta resterà socchiusa per chi verrà dopo. Se poteste lasciare lì una cosa che avete incontrato,"
           )
         ),
         say("una specie di chiave, e non per forza una chiave vera,"),
@@ -464,6 +832,13 @@ export const primaPorta: Script = {
       beats: [
         say("Grazie davvero.", 500),
         say("È stato bello fare questo pezzo di strada insieme.", 500),
+        say(
+          sp(
+            "Se vuoi, manda la tua chiave a qualcuno: per lui si aprirà la seconda porta.",
+            "Se volete, mandate la vostra chiave a qualcuno: per lui si aprirà la seconda porta."
+          ),
+          600
+        ),
         say("Ci vediamo alla prossima porta.", 1400),
       ],
       end: "card",
@@ -484,14 +859,14 @@ export const primaPorta: Script = {
           ),
           900
         ),
-        say("Io resto qui, con la lanterna accesa.", 600),
+        say("Io resto qui, con la lanterna accesa. Anche se piccola, una luce è una luce.", 600),
         say(
           sp(
-            "Quando te la senti, torna e raccontami cosa hai trovato.",
-            "Quando ve la sentite, tornate e raccontatemi cosa avete trovato."
+            "Quando te la senti, torna e apri quella porta.",
+            "Quando ve la sentite, tornate e aprite quella porta."
           )
         ),
-        say(sp("Anche ad alta voce, se ti va.", "Anche ad alta voce, se vi va."), 2000),
+        say(sp("Io ti aspetto.", "Io vi aspetto."), 2000),
       ],
       end: "notToday",
     },

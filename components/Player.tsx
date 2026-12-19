@@ -8,7 +8,7 @@ import Scramble from "./Scramble";
 import Subtitle from "./Subtitle";
 import SettingsBox from "./Settings";
 import EndCard from "./EndCard";
-import { DoorStep, NameStep, NotToday, QuestionStep, TouchStep } from "./Steps";
+import { ChoiceStep, DoorStep, NameStep, NotToday, QuestionStep, TouchStep } from "./Steps";
 import { BlowStep, DrawStep, KnobStep, KnockStep, SeekStep } from "./Interactions";
 import { Engine, type EngineState } from "@/lib/engine";
 import { chiaviDiRiserva, primaPorta, secondaPorta } from "@/lib/script";
@@ -178,6 +178,9 @@ export default function Player({ porta, gift = null }: Props) {
       trovato: e.answers.trovato,
       lasciato: e.answers.lasciato,
       disegno: e.drawing ? encodeDrawing(e.drawing) : undefined,
+      luogo: e.ctx.luogo,
+      figura: e.ctx.figura,
+      incontro: e.answers.incontro,
       ricevuta: porta === "seconda" && received ? { chiave: received.chiave, da: received.da } : undefined,
     });
     setAmbience(st.ending === "card" ? ["pad"] : ["room", "crackle"]);
@@ -210,7 +213,7 @@ export default function Player({ porta, gift = null }: Props) {
     <>
       <AsciiField white={white} glitchAt={st?.glitchAt ?? 0} calm={ownStage} />
       <Header onOpenChange={onPanel} />
-      <main className="stage">
+      <main className="stage" data-scene={st?.sceneId ?? ""}>
         <div className="col">
           {!playing && (
             <Intro
@@ -266,6 +269,15 @@ export default function Player({ porta, gift = null }: Props) {
               {st.phase === "ask" && st.ask?.type === "question" && (
                 <QuestionStep key={st.ask.field} mode={ctxMode} title={pick(st.ask.title, ctxMode)} onDone={(t) => e.answer(t)} />
               )}
+              {st.phase === "ask" && st.ask?.type === "choice" && (
+                <ChoiceStep
+                  key={st.sceneId}
+                  mode={ctxMode}
+                  title={pick(st.ask.title, ctxMode)}
+                  options={st.ask.options.map((o) => ({ value: o.value, label: pick(o.label, ctxMode) }))}
+                  onChoose={(v) => e.answer(v)}
+                />
+              )}
               {st.phase === "ask" && st.ask?.type === "seek" && <SeekStep key={st.sceneId} title={pick(st.ask.title, ctxMode)} onDone={() => e.answer()} />}
               {st.phase === "ask" && st.ask?.type === "draw" && (
                 <DrawStep key={st.sceneId} title={pick(st.ask.title, ctxMode)} onDone={(s) => e.answer(undefined, s)} />
@@ -304,6 +316,8 @@ export default function Player({ porta, gift = null }: Props) {
                 nome={e.ctx.nome}
                 answers={e.answers}
                 drawing={e.drawing}
+                luogo={e.ctx.luogo}
+                figura={e.ctx.figura}
                 received={porta === "seconda" ? received : null}
                 onAgain={stopAll}
               />
@@ -383,15 +397,15 @@ function Intro(p: {
       </p>
       <p className="lead">
         {pl(
-          "Al rintocco apri gli occhi: la porta ti chiederà di cercare, disegnare, bussare, soffiare.",
-          "Al rintocco aprite gli occhi: chi tiene il telefono cerca, disegna, bussa, soffia per tutti."
+          "Al rintocco apri gli occhi: la porta ti chiederà di cercare, disegnare, bussare, scegliere. Dall'altra parte c'è qualcuno che ti aspetta.",
+          "Al rintocco aprite gli occhi: chi tiene il telefono cerca, disegna, bussa per tutti. Le scelte le fate insieme."
         )}
       </p>
       <button type="button" className="btn boxed" onClick={p.onStart} style={{ marginTop: 10 }}>
         Avvia
       </button>
       <p className="small" style={{ marginTop: 18 }}>
-        Gratis · circa {p.porta === "prima" ? "15" : "10"} minuti · {p.vs.provider && p.settings.cloud ? "voce narrante vera" : "voce del dispositivo"}
+        Gratis · circa {p.porta === "prima" ? "20" : "10"} minuti · {p.vs.provider && p.settings.cloud ? "voce narrante vera" : "voce del dispositivo"}
       </p>
       <button type="button" className="btn ghost" onClick={() => p.setShowSettings(!p.showSettings)}>
         {p.showSettings ? "chiudi impostazioni" : "voce e suoni"}

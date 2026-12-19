@@ -215,3 +215,41 @@ export function NotToday({
     </div>
   );
 }
+
+/* ---------- scelte della storia ---------- */
+
+export function ChoiceStep({
+  mode,
+  title,
+  options,
+  onChoose,
+}: {
+  mode: Mode;
+  title: string;
+  options: { value: string; label: string }[];
+  onChoose: (value: string) => void;
+}) {
+  const [picked, setPicked] = useState<string | null>(null);
+  return (
+    <div className="col">
+      <p className="lead">{title}</p>
+      {mode === "gruppo" && <p className="soft">Decidete insieme: chi tiene il telefono tocca la scelta.</p>}
+      <div className="choices">
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            className={"choice" + (picked === o.value ? " on" : "")}
+            disabled={!!picked}
+            onClick={() => {
+              setPicked(o.value);
+              setTimeout(() => onChoose(o.value), 500);
+            }}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

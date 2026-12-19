@@ -2,8 +2,8 @@
 // scopre i sottotitoli parola per parola, accende i suoni d'ambiente, gestisce pause,
 // salti e interazioni.
 
-import type { AnswerField, Ask, Ctx, Ending, Scene, Script } from "./types";
-import { hasVars, render } from "./types";
+import type { Amb, AnswerField, Ask, Ctx, Ending, Scene, Script } from "./types";
+import { needs, render } from "./types";
 import { speak, stopVoice, wordMs } from "./voice";
 import { breath, chime, glitch, setAmbience, setReverb, steps, swell, whoosh } from "./sound";
 import type { Settings } from "./storage";
@@ -89,6 +89,9 @@ export class Engine {
     this.onChange(this.state);
   }
 
+  /** L'ultimo ambiente sonoro richiesto (le scene senza "amb" tengono quello di prima). */
+  private lastAmb: Amb[] = [];
+
   private get scene(): Scene {
     return this.script.scenes[this.sceneIdx];
   }
@@ -102,7 +105,11 @@ export class Engine {
     const sc = this.script.scenes[idx];
     const frac = sc.beats.length ? beat / sc.beats.length : 1;
     let pos = this.mainPath.indexOf(sc.id);
-    if (pos < 0) pos = Math.max(0, this.mainPath.indexOf("porta3")) + 1; // ramo "non oggi"
+    if (pos < 0) {
+      // rami: si usa la scena principale più vicina che li precede
+      for (let i = idx; i >= 0 && pos < 0; i--) pos = this.mainPath.indexOf(this.script.scenes[i].id);
+      pos = Math.max(0, pos) + 0.5;
+    }
     return Math.min(1, (pos + frac) / this.mainPath.length);
   }
 
@@ -113,7 +120,7 @@ export class Engine {
   updateSettings(s: Settings) {
     const musicChanged = s.music !== this.settings.music;
     this.settings = s;
-    if (musicChanged && this.state.phase !== "idle") setAmbience(s.music ? (this.scene.amb ?? []) : []);
+    if (musicChanged && this.state.phase !== "idle") setAmbience(s.music ? this.lastAmb : []);
   }
 
   start(sceneId?: string) {
@@ -185,6 +192,11 @@ export class Engine {
       case "question":
         if (value && value.trim()) this.answers[ask.field] = value.trim();
         return this.goNext();
+      case "choice": {
+        const opt = ask.options.find((o) => o.value === value) ?? ask.options[0];
+        this.ctx = { ...this.ctx, [ask.key]: opt.value };
+        return this.goScene(this.indexOf(opt.goto), true);
+      }
       case "draw":
         if (Array.isArray(data) && data.length) this.drawing = data as Stroke[];
         return this.goNext();
@@ -217,11 +229,12 @@ export class Engine {
     const sc = this.script.scenes[sceneIdx];
     const b = sc?.beats[beatIdx];
     if (!b || !("say" in b)) return null;
-    if (hasVars(b.say) && !this.ctx.nome && /\{nome\}/.test(JSON.stringify(b.say))) return null;
+    const n = needs(b.say);
+    if ((n.nome && !this.ctx.nome) || (n.luogo && !this.ctx.luogo) || (n.figura && !this.ctx.figura)) return null;
     return {
       id: lineId(this.key, sc.id, beatIdx),
       text: render(b.say, this.ctx),
-      vars: { nome: this.ctx.nome, chiave: this.ctx.chiave, da: this.ctx.da },
+      vars: { nome: this.ctx.nome, chiave: this.ctx.chiave, da: this.ctx.da, luogo: this.ctx.luogo, figura: this.ctx.figura },
     };
   }
 
@@ -238,6 +251,8 @@ export class Engine {
     if (sc.ask?.type === "door") {
       nexts.add(this.indexOf(sc.ask.yes));
       nexts.add(this.indexOf(sc.ask.no));
+    } else if (sc.ask?.type === "choice") {
+      for (const o of sc.ask.options) nexts.add(this.indexOf(o.goto));
     } else nexts.add(this.nextIndex(idx));
     for (const n of nexts) {
       const ns = this.script.scenes[n];
@@ -262,7 +277,10 @@ export class Engine {
     this.beatIdx = 0;
     const sc = this.scene;
     const first = this.state.phase === "idle";
-    if (this.settings.music) setAmbience(sc.amb ?? []);
+    if (sc.amb) {
+      this.lastAmb = sc.amb;
+      if (this.settings.music) setAmbience(sc.amb);
+    }
     setReverb(sc.reverb ?? 0.15);
     this.prefetchFrom(idx);
     this.set({

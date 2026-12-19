@@ -103,8 +103,9 @@ function Info() {
         sostienilo.
       </p>
       <p>
-        La struttura del viaggio parte da lì; testi, interazioni e suoni sono nuovi. La voce narrante è generata (ElevenLabs o OpenAI,
-        se chi ospita il gioco ha messo una chiave); altrimenti si usa la voce del telefono. I suoni sono sintetizzati dal vivo.
+        La struttura del viaggio parte da lì; la storia dall&apos;altra parte della porta, le scelte, le interazioni e i suoni sono
+        nuovi. La voce narrante è una voce neurale italiana gratuita (o ElevenLabs/OpenAI, se chi ospita il gioco ha messo una
+        chiave); se non risponde si usa la voce del telefono. I suoni sono sintetizzati dal vivo.
       </p>
       <h3>Privacy</h3>
       <p>

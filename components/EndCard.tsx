@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { keyLink, type KeyGift } from "@/lib/key";
 import type { Answers } from "@/lib/engine";
-import type { Mode } from "@/lib/types";
+import { FIGURE, LUOGHI, type Mode } from "@/lib/types";
 import { decodeDrawing, drawOnCanvas, encodeDrawing, svgPath, type Stroke } from "@/lib/drawing";
 
 type Props = {
@@ -14,13 +14,17 @@ type Props = {
   nome: string;
   answers: Answers;
   drawing?: Stroke[] | null;
+  luogo?: string;
+  figura?: string;
   received?: KeyGift | null;
   onAgain: () => void;
 };
 
 const nothing = "(niente, stavolta)";
 
-export default function EndCard({ n, porta, mode, nome, answers, drawing, received, onAgain }: Props) {
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export default function EndCard({ n, porta, mode, nome, answers, drawing, luogo, figura, received, onAgain }: Props) {
   const [toast, setToast] = useState("");
   const [link, setLink] = useState("");
   const flash = (t: string) => {
@@ -54,7 +58,7 @@ export default function EndCard({ n, porta, mode, nome, answers, drawing, receiv
   };
 
   const savePostcard = async () => {
-    const blob = await drawPostcard({ n, porta, nome, answers, received, drawing: drawing ?? null });
+    const blob = await drawPostcard({ n, porta, nome, answers, received, drawing: drawing ?? null, luogo, figura });
     if (!blob) return flash("Non riesco a creare l'immagine");
     const file = new File([blob], `soglia-passaggio-${n}.png`, { type: "image/png" });
     const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
@@ -103,6 +107,18 @@ export default function EndCard({ n, porta, mode, nome, answers, drawing, receiv
               <path d={svgPath(receivedDrawing, 100)} />
             </svg>
           )}
+        </>
+      )}
+      {luogo && LUOGHI[luogo] && (
+        <>
+          <div className="k">Dall&apos;altra parte</div>
+          <div className="v">{cap(LUOGHI[luogo].label)}{figura && FIGURE[figura] ? `, e ${FIGURE[figura].label}` : ""}</div>
+        </>
+      )}
+      {figura && FIGURE[figura] && answers.incontro && (
+        <>
+          <div className="k">{FIGURE[figura].chiede} {mode === "gruppo" ? "avete detto" : "hai detto"}</div>
+          <div className="v amber">«{answers.incontro}»</div>
         </>
       )}
       {porta === "prima" ? (
@@ -165,6 +181,8 @@ async function drawPostcard(o: {
   answers: Answers;
   received?: KeyGift | null;
   drawing: Stroke[] | null;
+  luogo?: string;
+  figura?: string;
 }): Promise<Blob | null> {
   try {
     await document.fonts?.ready;
@@ -240,6 +258,7 @@ async function drawPostcard(o: {
     y += 34;
   };
   if (o.received) block("La chiave ricevuta", `«${o.received.chiave}»`, true);
+  if (o.luogo && LUOGHI[o.luogo]) block("Dall'altra parte", cap(LUOGHI[o.luogo].label) + (o.figura && FIGURE[o.figura] ? `, e ${FIGURE[o.figura].label}` : ""));
   if (o.porta === "prima") block("Cosa mi ha sorpreso", o.answers.sorpresa || nothing);
   else block("Cosa ho trovato", o.answers.trovato || nothing);
   block("Cosa ho lasciato", o.answers.lasciato || nothing);

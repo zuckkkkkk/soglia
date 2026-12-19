@@ -801,6 +801,46 @@ html.white .panel {
 
 /* ---------- interazioni ---------- */
 
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 400px;
+  margin-top: 4px;
+}
+
+.choice {
+  appearance: none;
+  background: rgba(233, 151, 63, 0.04);
+  border: 1px solid var(--faint);
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  text-align: left;
+  padding: 14px 16px;
+  min-height: 52px;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.3s, opacity 0.4s;
+}
+
+.choice:hover,
+.choice:focus-visible {
+  border-color: var(--amber);
+  outline: none;
+}
+
+.choice.on {
+  border-color: var(--amber);
+  background: rgba(233, 151, 63, 0.18);
+  color: var(--amber);
+}
+
+.choice:disabled:not(.on) {
+  opacity: 0.3;
+}
+
+
 .seek {
   display: block;
   width: min(100vw, 640px);

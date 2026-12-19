@@ -78,7 +78,8 @@ export default function Custode() {
   const scene = script.scenes[si];
   const steps = useMemo(() => stepsOf(scene), [scene]);
   const step = steps[Math.min(ki, steps.length - 1)];
-  const ctx: Ctx = { mode, nome: joinNames(names) || "[nome]", chiave: chiave || "[la chiave]", da: da || "qualcuno" };
+  const [scelte, setScelte] = useState<{ luogo?: string; figura?: string }>({});
+  const ctx: Ctx = { mode, nome: joinNames(names) || "[nome]", chiave: chiave || "[la chiave]", da: da || "qualcuno", ...scelte };
 
   // conto alla rovescia delle pause
   useEffect(() => {
@@ -89,9 +90,14 @@ export default function Custode() {
   }, [on, si, ki, step]);
 
   // dal telefono del Custode: ambienti della scena ed effetti
+  // le scene senza ambiente tengono quello della scena prima
+  const amb = useMemo(() => {
+    for (let i = si; i >= 0; i--) if (script.scenes[i].amb) return script.scenes[i].amb!;
+    return [];
+  }, [script, si]);
   useEffect(() => {
-    if (on && music) setAmbience(scene.amb ?? []);
-  }, [on, music, scene]);
+    if (on && music) setAmbience(amb);
+  }, [on, music, amb]);
 
   useEffect(() => {
     if (!on || !music || step?.k !== "fx") return;
@@ -127,7 +133,7 @@ export default function Custode() {
       while (i < script.scenes.length && script.scenes[i].branch) i++;
       return goScene(i);
     }
-    if (step.k === "ask" && step.scene.ask?.type !== "door") {
+    if (step.k === "ask" && step.scene.ask?.type !== "door" && step.scene.ask?.type !== "choice") {
       const sc = step.scene;
       let i = sc.next ? script.scenes.findIndex((x) => x.id === sc.next) : si + 1;
       while (i < script.scenes.length && script.scenes[i].branch) i++;
@@ -150,6 +156,7 @@ export default function Custode() {
     unlockAudio();
     if (porta === "seconda" && !chiave.trim()) setChiave(chiaviDiRiserva[Math.floor(Math.random() * chiaviDiRiserva.length)]);
     historyRef.current = [];
+    setScelte({});
     setSi(0);
     setKi(0);
     setOn(true);
@@ -305,6 +312,32 @@ export default function Custode() {
             </>
           )}
 
+          {step?.k === "ask" && step.scene.ask?.type === "choice" && (() => {
+            const a = step.scene.ask;
+            return (
+              <>
+                <p className="prompter cue">
+                  {pick(a.title, mode)} {pl("Aspetta che scelga.", "Lascia che decidano insieme.")} Poi tocca la scelta: il copione prende quella strada.
+                </p>
+                <div className="choices">
+                  {a.options.map((o) => (
+                    <button
+                      key={o.value}
+                      type="button"
+                      className="choice"
+                      onClick={() => {
+                        setScelte((x) => ({ ...x, [a.key]: o.value }));
+                        goScene(script.scenes.findIndex((x) => x.id === o.goto));
+                      }}
+                    >
+                      {pick(o.label, mode)}
+                    </button>
+                  ))}
+                </div>
+              </>
+            );
+          })()}
+
           {step?.k === "ask" && step.scene.ask?.type === "seek" && (
             <p className="prompter cue">
               {pl(
@@ -420,7 +453,7 @@ export default function Custode() {
           <button type="button" className="btn" onClick={() => chime()} title="Suona il rintocco">
             ♪ rintocco
           </button>
-          {step?.k !== "end" && !(step?.k === "ask" && step.scene.ask?.type === "door") && (
+          {step?.k !== "end" && !(step?.k === "ask" && (step.scene.ask?.type === "door" || step.scene.ask?.type === "choice")) && (
             <button type="button" className="btn mark" onClick={next} style={{ color: "var(--amber)", fontSize: 18 }}>
               avanti →
             </button>

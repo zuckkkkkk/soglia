@@ -1,4 +1,4 @@
-// Voce narrante "vera": audio generato dal server (ElevenLabs/OpenAI) e suonato con Web Audio,
+// Voce narrante "vera": audio generato dal server (voci neurali Edge gratuite, o ElevenLabs/OpenAI) e suonato con Web Audio,
 // con i sottotitoli agganciati ai tempi delle parole. Prepara in anticipo le battute successive.
 
 import { audio, voiceOut } from "./sound";
@@ -6,7 +6,7 @@ import type { Mode } from "./types";
 import type { Vars } from "./voce/lines";
 
 export type VoiceStatus = {
-  provider: "elevenlabs" | "openai" | "mock" | null;
+  provider: "edge" | "elevenlabs" | "openai" | "mock" | null;
   voices?: { id: string; name: string; note?: string }[];
   default?: string;
 };
