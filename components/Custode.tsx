@@ -6,7 +6,7 @@ import AsciiField from "./AsciiField";
 import Header from "./Header";
 import Scramble from "./Scramble";
 import { chiaviDiRiserva, primaPorta, secondaPorta } from "@/lib/script";
-import { chime, startDrone, stopDrone, unlockAudio } from "@/lib/sound";
+import { breath, chime, knock, setAmbience, stopAmbience, steps as playSteps, swell, unlockAudio, whoosh } from "@/lib/sound";
 import { joinNames, pick, render, type Beat, type Ctx, type Line, type Mode, type Scene, type Script } from "@/lib/types";
 
 // Modalità Custode: un amico legge il copione ad alta voce, gli altri chiudono gli occhi.
@@ -51,6 +51,10 @@ function stepsOf(sc: Scene): Step[] {
 }
 
 const fxCue: Record<string, string> = {
+  inhale: "Respirate dentro, insieme, contando fino a quattro.",
+  exhale: "E fuori, piano, contando fino a cinque.",
+  steps: "Lascia che si sentano i passi. Un attimo di silenzio.",
+  whoosh: "Un soffio d'aria.",
   brighten: "La lanterna si accende di più. Rallenta un po'.",
   dim: "La luce cala. Voce più bassa.",
   white: "Luce bianca. Parla piano, lascia spazio tra le frasi.",
@@ -84,13 +88,27 @@ export default function Custode() {
     return () => clearInterval(id);
   }, [on, si, ki, step]);
 
+  // dal telefono del Custode: ambienti della scena ed effetti
+  useEffect(() => {
+    if (on && music) setAmbience(scene.amb ?? []);
+  }, [on, music, scene]);
+
+  useEffect(() => {
+    if (!on || !music || step?.k !== "fx") return;
+    if (step.fx === "inhale") breath(true, 4000);
+    if (step.fx === "exhale") breath(false, 5000);
+    if (step.fx === "steps") playSteps(6);
+    if (step.fx === "white") swell(7);
+    if (step.fx === "whoosh") whoosh();
+  }, [on, music, step]);
+
   useEffect(() => {
     document.documentElement.classList.toggle("white", on && step?.k === "fx" && step.fx === "white");
   }, [on, step]);
 
   useEffect(
     () => () => {
-      stopDrone();
+      stopAmbience();
       document.documentElement.classList.remove("white");
     },
     []
@@ -130,7 +148,6 @@ export default function Custode() {
 
   const begin = () => {
     unlockAudio();
-    if (music) startDrone();
     if (porta === "seconda" && !chiave.trim()) setChiave(chiaviDiRiserva[Math.floor(Math.random() * chiaviDiRiserva.length)]);
     historyRef.current = [];
     setSi(0);
@@ -142,7 +159,7 @@ export default function Custode() {
   };
 
   const end = () => {
-    stopDrone();
+    stopAmbience();
     setOn(false);
   };
 
@@ -278,13 +295,73 @@ export default function Custode() {
             <>
               <p className="prompter cue">Aspetta la risposta. {pl("La apre?", "La aprono?")}</p>
               <div style={{ display: "flex", gap: 30 }}>
-                <button type="button" className="btn big" onClick={() => goScene(script.scenes.findIndex((x) => x.id === "oltre"))}>
+                <button type="button" className="btn big" onClick={() => goScene(script.scenes.findIndex((x) => x.id === "maniglia" || x.id === "oltre"))}>
                   Sì
                 </button>
                 <button type="button" className="btn big" onClick={() => goScene(script.scenes.findIndex((x) => x.id === "calma"))}>
                   No
                 </button>
               </div>
+            </>
+          )}
+
+          {step?.k === "ask" && step.scene.ask?.type === "seek" && (
+            <p className="prompter cue">
+              {pl(
+                "Chiedi di cercare la porta a occhi chiusi e di indicarla con la mano. Quando la indica, vai avanti.",
+                "Chiedi a tutti di cercare la porta a occhi chiusi e di indicarla con la mano. Quando tutti indicano, vai avanti."
+              )}
+            </p>
+          )}
+
+          {step?.k === "ask" && step.scene.ask?.type === "draw" && (
+            <p className="prompter cue">
+              {pl("Chiedi di disegnarla col dito sul tavolo, a occhi chiusi.", "Chiedi a tutti di disegnarla col dito sul tavolo, a occhi chiusi.")}{" "}
+              Lascia una decina di secondi.
+            </p>
+          )}
+
+          {step?.k === "ask" && step.scene.ask?.type === "knock" && (
+            <>
+              <p className="prompter cue">
+                {pl("Fagli bussare tre volte sul tavolo.", "Falli bussare tre volte sul tavolo, uno alla volta o tutti insieme.")} Poi
+                fai rispondere la porta da questo telefono.
+              </p>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  knock(true);
+                  setTimeout(() => knock(true), 420);
+                }}
+              >
+                ♪ la porta risponde
+              </button>
+            </>
+          )}
+
+          {step?.k === "ask" && step.scene.ask?.type === "knob" && (
+            <>
+              <p className="prompter cue">{pl("Lascia che giri la maniglia nell'aria, con la mano.", "Lasciate che girino la maniglia nell'aria, con la mano.")}</p>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  knock(false);
+                  whoosh();
+                }}
+              >
+                ♪ la porta si apre
+              </button>
+            </>
+          )}
+
+          {step?.k === "ask" && step.scene.ask?.type === "blow" && (
+            <>
+              <p className="prompter cue">{pl("Chiedi di soffiare piano verso la lanterna.", "Chiedi a tutti di soffiare piano verso la lanterna.")}</p>
+              <button type="button" className="btn" onClick={() => swell(6)}>
+                ♪ la luce cresce
+              </button>
             </>
           )}
 
@@ -321,7 +398,7 @@ export default function Custode() {
             <>
               <p className="prompter cue">La porta resta chiusa, e va bene così. Potete riprovare quando volete.</p>
               <div className="actions">
-                <button type="button" className="btn" onClick={() => goScene(script.scenes.findIndex((x) => x.id === "oltre"))}>
+                <button type="button" className="btn" onClick={() => goScene(script.scenes.findIndex((x) => x.id === "maniglia"))}>
                   {pl("Ha cambiato idea: la apre", "Hanno cambiato idea: la aprono")}
                 </button>
                 <button type="button" className="btn ghost" onClick={end}>

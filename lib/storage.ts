@@ -2,9 +2,13 @@
 
 export type Settings = {
   voiceOn: boolean;
+  /** voce del dispositivo (Web Speech) */
   voiceURI?: string;
   rate: number;
   music: boolean;
+  /** usa la voce generata dal server, se disponibile */
+  cloud: boolean;
+  cloudVoice?: string;
 };
 
 export type Journey = {
@@ -17,6 +21,7 @@ export type Journey = {
   sorpresa?: string;
   trovato?: string;
   lasciato?: string;
+  disegno?: string;
   ricevuta?: { chiave: string; da?: string };
 };
 
@@ -42,7 +47,7 @@ function write(k: string, v: unknown) {
   }
 }
 
-export const defaultSettings: Settings = { voiceOn: true, rate: 0.95, music: true };
+export const defaultSettings: Settings = { voiceOn: true, rate: 0.95, music: true, cloud: true };
 
 export function getSettings(): Settings {
   return { ...defaultSettings, ...read<Partial<Settings>>(KEY_SETTINGS, {}) };

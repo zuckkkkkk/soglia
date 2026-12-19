@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Settings } from "@/lib/storage";
 import { loadVoices, speak, stopVoice, unlockVoice, voiceSupported } from "@/lib/voice";
+import { CloudNarrator, type VoiceStatus } from "@/lib/narrator";
+import { SAMPLE_ID } from "@/lib/voce/lines";
+import { unlockAudio } from "@/lib/sound";
 
 export function useItalianVoices() {
   const [voices, setVoices] = useState<{ uri: string; name: string }[] | null>(null);
@@ -16,14 +19,30 @@ export function useItalianVoices() {
   return voices;
 }
 
-export default function SettingsBox({ value, onChange }: { value: Settings; onChange: (s: Settings) => void }) {
+export default function SettingsBox({ value, onChange, vs }: { value: Settings; onChange: (s: Settings) => void; vs?: VoiceStatus }) {
   const voices = useItalianVoices();
   const supported = typeof window !== "undefined" && voiceSupported();
+  const cloudAvailable = !!vs?.provider;
+  const useCloud = cloudAvailable && value.cloud;
+  const tester = useRef<CloudNarrator | null>(null);
+  const [testing, setTesting] = useState("");
 
-  const test = () => {
+  useEffect(() => () => tester.current?.cancel(), []);
+
+  const testDevice = () => {
     unlockVoice();
     stopVoice();
     speak("Ciao. Sono la voce che ti accompagnerà oltre la porta.", { voiceURI: value.voiceURI, rate: value.rate });
+  };
+
+  const testCloud = async () => {
+    await unlockAudio();
+    tester.current?.cancel();
+    const t = new CloudNarrator("solo", value.cloudVoice ?? vs?.default);
+    tester.current = t;
+    setTesting("la voce sta arrivando…");
+    const r = await t.speak({ id: SAMPLE_ID, text: "", vars: {} }, () => setTesting(""));
+    setTesting(r === "error" ? "non riesco a generare la voce: controlla la chiave sul server" : "");
   };
 
   return (
@@ -34,7 +53,41 @@ export default function SettingsBox({ value, onChange }: { value: Settings; onCh
           {value.voiceOn ? "accesa" : "spenta"}
         </button>
       </div>
-      {value.voiceOn && supported && voices && voices.length > 0 && (
+
+      {value.voiceOn && cloudAvailable && (
+        <div className="row">
+          <span>tipo di voce</span>
+          <button type="button" className={"toggle" + (value.cloud ? " on" : "")} onClick={() => onChange({ ...value, cloud: !value.cloud })}>
+            {value.cloud ? "vera" : "del telefono"}
+          </button>
+        </div>
+      )}
+
+      {value.voiceOn && useCloud && (
+        <>
+          {vs?.voices && vs.voices.length > 1 && (
+            <div className="row">
+              <label htmlFor="vocecloud">voce</label>
+              <select id="vocecloud" value={value.cloudVoice ?? vs.default} onChange={(e) => onChange({ ...value, cloudVoice: e.target.value })}>
+                {vs.voices.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                    {v.note ? ` · ${v.note}` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div className="row">
+            <span className="small">{testing}</span>
+            <button type="button" className="toggle" onClick={testCloud}>
+              prova la voce
+            </button>
+          </div>
+        </>
+      )}
+
+      {value.voiceOn && !useCloud && supported && voices && voices.length > 0 && (
         <>
           <div className="row">
             <label htmlFor="voce">voce</label>
@@ -60,22 +113,21 @@ export default function SettingsBox({ value, onChange }: { value: Settings; onCh
           </div>
           <div className="row">
             <span />
-            <button type="button" className="toggle" onClick={test}>
+            <button type="button" className="toggle" onClick={testDevice}>
               prova la voce
             </button>
           </div>
         </>
       )}
-      {value.voiceOn && (!supported || (voices && voices.length === 0)) && (
+      {value.voiceOn && !useCloud && (!supported || (voices && voices.length === 0)) && (
         <p className="small">
-          Questo browser non ha una voce italiana. Puoi giocare leggendo i sottotitoli, oppure far fare il Custode a un amico. Su
-          iPhone: Impostazioni › Accessibilità › Contenuto letto ad alta voce › Voci › Italiano.
+          Questo browser non ha una voce italiana. Puoi giocare leggendo i sottotitoli, oppure far fare il Custode a un amico.
         </p>
       )}
       <div className="row">
-        <span>musica di sottofondo</span>
+        <span>suoni e ambienti</span>
         <button type="button" className={"toggle" + (value.music ? " on" : "")} onClick={() => onChange({ ...value, music: !value.music })}>
-          {value.music ? "accesa" : "spenta"}
+          {value.music ? "accesi" : "spenti"}
         </button>
       </div>
     </div>

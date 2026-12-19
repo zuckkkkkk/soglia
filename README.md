@@ -1,8 +1,8 @@
 # Soglia
 
-Un gioco che si gioca a occhi chiusi, in italiano. Ti siedi, chiudi gli occhi, una voce ti porta in un corridoio pieno di porte: quello che trovi dall'altra parte lo decidi tu.
+Un gioco che si gioca a occhi chiusi, in italiano. Ti siedi, chiudi gli occhi, una voce ti porta in un corridoio pieno di porte: quello che trovi dall'altra parte lo decidi tu. Ogni tanto un rintocco ti fa aprire gli occhi: cerchi la porta muovendo la lanterna, la disegni, bussi, giri la maniglia, soffi sulla lanterna.
 
-Versione italiana, pensata per giocare con gli amici, di **The First Door** di [Sleepy Planet](https://sleepyplanet.studio/play/passage) (Mike Marrotte). Stessa struttura del viaggio; testi riscritti da zero in italiano, grafica e suoni rifatti.
+Versione italiana, pensata per giocare con gli amici, di **The First Door** di [Sleepy Planet](https://sleepyplanet.studio/play/passage) (Mike Marrotte). Struttura del viaggio ispirata all'originale; testi, interazioni, grafica e suoni sono nuovi.
 
 ## Avvio
 
@@ -11,15 +11,36 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
+Senza chiavi usa la voce del telefono. Per provare tutto il giro della voce senza spendere: `VOCE_PROVIDER=mock npm run dev` (una voce finta fatta di toni).
+
+## La voce narrante
+
+La voce "vera" la genera il server con **ElevenLabs** (consigliato) o **OpenAI**, e la salva su disco: ogni battuta si paga una volta sola, poi si serve dalla cache. I sottotitoli seguono la voce parola per parola (ElevenLabs manda i tempi di ogni carattere).
+
+| Variabile | Cosa fa |
+| --- | --- |
+| `ELEVENLABS_API_KEY` | Attiva ElevenLabs. |
+| `ELEVENLABS_VOICE_ID` | Voce da usare. Default: George (premade, caldo). Meglio una voce italiana madrelingua presa dalla Voice Library e aggiunta a "My Voices". Tutte le voci del tuo account compaiono anche in gioco, in "voce e suoni". |
+| `ELEVENLABS_MODEL` | Default `eleven_multilingual_v2`. Si può provare `eleven_v3` (più espressivo). |
+| `ELEVENLABS_SPEED` / `ELEVENLABS_STABILITY` / `ELEVENLABS_STYLE` | Ritocchi della voce (default 0.94 / 0.5 / 0.15). |
+| `OPENAI_API_KEY` | Alternativa a ElevenLabs. `gpt-4o-mini-tts` viene spento da OpenAI il 6 gennaio 2027: dopo quella data restano solo le battute già in cache. |
+| `OPENAI_TTS_VOICE` | Default `cedar`. |
+| `VOCE_CACHE_DIR` | Dove salvare l'audio. Nel Dockerfile: `/app/data/voce`. |
+| `VOCE_LIMITE_GIORNO` / `VOCE_LIMITE_ORA_IP` | Tetto alle battute con nomi e chiavi (default 400 al giorno, 40 all'ora per IP). |
+| `VOCE_PROVIDER` | Forza `elevenlabs`, `openai` o `mock`. |
+
+Quanto costa: tutte le battute fisse (prima e seconda porta, da soli e in compagnia) sono circa 14.000 caratteri, generati una volta sola per voce. Dopo, si generano solo le frasi col nome di viaggio e le chiavi degli amici.
+
+Sicurezza: il server non legge mai testo libero. Il client manda l'id della battuta del copione (più nome e chiave, ripuliti e corti), e il server ricostruisce la frase. Così nessuno può usare la tua chiave per far dire altro alla voce.
+
 ## Pubblicarlo
 
-È un export statico (`output: "export"`): nessun server, nessun database.
+**Easypanel**: App › Source Git (`https://github.com/zuckkkkkk/soglia.git`, branch `main`, build path `/`) › Build **Dockerfile** › porta **80**.
+- Environment: `ELEVENLABS_API_KEY=...` (e se vuoi `ELEVENLABS_VOICE_ID=...`).
+- Mounts: aggiungi un volume su `/app/data`, così la voce generata sopravvive ai deploy.
+- Dominio con HTTPS: senza, microfono, dettatura e movimento del telefono non funzionano.
 
-- **Easypanel**: nuova App › Source GitHub (`zuckkkkkk/soglia`, branch `main`, build path `/`) › Build: **Dockerfile** › porta **80**. In alternativa con Nixpacks funziona anche il buildpack Node: `npm run build` poi `npm start` (porta da `$PORT`, default 3000).
-- **Vercel**: importa la repo, zero configurazione.
-- **Ovunque**: `npm run build` crea la cartella `out/`, da caricare su Netlify, GitHub Pages, un bucket o il tuo hosting.
-
-Serve HTTPS (o localhost) perché voce, dettatura e condivisione funzionino.
+Senza Docker: `npm run build && npm start` (porta da `$PORT`, default 3000).
 
 ## Le pagine
 
@@ -27,55 +48,60 @@ Serve HTTPS (o localhost) perché voce, dettatura e condivisione funzionino.
 | --- | --- |
 | `/` | Home, con il diario dei tuoi passaggi |
 | `/passaggio/` | La prima porta: il gioco completo |
-| `/seconda-porta/?k=…` | La seconda porta, che parte dalla chiave lasciata da un amico (senza `k` ne pesca una a caso) |
-| `/custode/` | Il copione da leggere dal vivo: uno fa la voce, gli altri chiudono gli occhi |
+| `/seconda-porta/?k=…` | La seconda porta, che parte dalla chiave (e dal disegno) lasciati da un amico |
+| `/custode/` | Il copione da leggere dal vivo, con i suoni dal telefono di chi legge |
+| `/api/voce/*` | Voce narrante: stato, generazione, file audio, preparazione in anticipo |
 
-## Come funziona il gioco
+## Cosa c'è nel gioco
 
 - **Da solo / in compagnia**: tutto il copione ha la versione al singolare e al plurale.
-- **Voce**: sintesi vocale del dispositivo in italiano (Web Speech API). Nelle impostazioni si sceglie la voce e la velocità. Se il dispositivo non ha una voce italiana, il gioco va avanti coi sottotitoli.
-- **Sottotitoli** parola per parola, sincronizzati con la voce quando il browser lo permette.
-- **Rintocco**: quando serve una risposta suona una campanella (sintetizzata, nessun file audio).
-- **Scelte**: nome di viaggio, apri o no la porta (due finali), tocca la lanterna per tornare, due domande finali a voce (dettatura) o scritte.
-- **Cartolina** finale da salvare come immagine, e **chiave** da mandare a un amico: il link apre la seconda porta con quella chiave.
-- **Comandi**: ferma, pausa, salta scena. Spazio = pausa, freccia destra = salta. Il telefono non va in standby durante la partita e si mette in pausa da solo se lo blocchi.
-- **Privacy**: tutto resta nel browser (localStorage). Le chiavi viaggiano dentro il link.
+- **Suoni binaurali** (meglio in cuffia), sintetizzati dal vivo: battito nel buio, vento dalle finestre, orologio lontano, passi sul pavimento, fiamma della lanterna accanto a te, la porta che risponde da dietro, riverbero sulla voce diverso per ogni scena. Vibrazione su Android.
+- **Respiro guidato** con la lanterna che cresce e cala.
+- **Cerca la porta**: un corridoio buio da esplorare con la luce della lanterna, trascinando il dito o girando il telefono. Si può fare anche a occhi chiusi: la porta giusta "canta" più forte quando ti avvicini.
+- **Disegna la porta**: il disegno finisce sulla cartolina e viaggia insieme alla chiave.
+- **Bussa** tre volte: qualcuno risponde.
+- **Gira la maniglia** con un mezzo giro del dito, con lo scricchiolio che segue la mano.
+- **Soffia sulla lanterna** (microfono) per tornare indietro; senza microfono si tiene premuta.
+- **Due domande** finali, a voce o scritte. **Cartolina** da salvare e **chiave** da mandare a un amico.
+- Pausa che riprende dal punto esatto, salta scena, telefono che non va in standby.
 
 ## Modificare il copione
 
-Tutto il testo sta in `lib/script.ts`. Ogni scena ha:
+Tutto il testo sta in `lib/script.ts`:
 
 ```ts
 {
-  id: "porta",
-  title: "UNA PORTA",               // etichetta in alto
+  id: "porta2",
+  title: "UNA PORTA",
+  amb: ["room", "crackle"],      // ambienti sonori della scena
+  reverb: 0.22,                  // riverbero sulla voce
+  tone: "curioso, sottovoce",    // indicazione di tono (OpenAI)
   beats: [
     say(sp("La vedi?", "La vedete?"), 2200),   // singolare, plurale, pausa dopo (ms)
-    pause(7000),                               // silenzio
-    { fx: "brighten" },                        // brighten | dim | white | unwhite
+    pause(5500),
+    { fx: "steps" },                           // inhale, exhale, steps, whoosh, brighten, white…
   ],
-  ask: { type: "door", label: "LA PORTA", yes: "oltre", no: "calma" },
+  ask: { type: "knock", label: "BUSSA", title: sp("Bussa tre volte.", "Bussate tre volte.") },
 }
 ```
 
-Segnaposto: `{nome}`, `{chiave}`, `{da}`. Tipi di domanda: `name`, `door`, `touch`, `question`. Le scene con `branch: true` si raggiungono solo da una scelta.
+Interazioni: `name`, `door`, `touch`, `question`, `seek`, `draw`, `knock`, `knob`, `blow`. Se cambi un testo, la voce di quella battuta si rigenera da sola (la cache è per contenuto).
 
 ## Struttura
 
 ```
-app/                 pagine (Next.js App Router)
+app/                   pagine e API (Next.js App Router)
 components/
-  Player.tsx         schermata di gioco
-  Custode.tsx        modalità gobbo per chi legge dal vivo
-  AsciiField.tsx     sfondo animato a caratteri
-  Lantern.tsx        la lanterna
-  Steps.tsx          nome, sì/no, lanterna, domande, "non oggi"
-  EndCard.tsx        cartolina e chiave da condividere
+  Player.tsx           schermata di gioco
+  Interactions.tsx     cerca, disegna, bussa, maniglia, soffia
+  Custode.tsx          gobbo per chi legge dal vivo
+  AsciiField.tsx       sfondo animato a caratteri
+  EndCard.tsx          cartolina e chiave da condividere
 lib/
-  script.ts          copione di prima e seconda porta
-  engine.ts          motore: scene, voce, pause, salti
-  voice.ts           sintesi vocale
-  listen.ts          dettatura
-  sound.ts           suoni con Web Audio
-  key.ts             chiavi nei link
+  script.ts            copione
+  engine.ts            motore: scene, voce, suoni, pause, salti
+  narrator.ts          voce generata, con sottotitoli sincronizzati e prefetch
+  sound.ts             audio sintetizzato e binaurale
+  voce/server.ts       ElevenLabs / OpenAI, cache, limiti
+  voce/lines.ts        id delle battute
 ```

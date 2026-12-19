@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Export statico: gira su Vercel, Netlify, GitHub Pages o qualsiasi hosting di file.
-  output: "export",
+  // Server Node autonomo: serve le pagine e genera la voce narrante (/api/voce).
+  output: "standalone",
   trailingSlash: true,
   reactStrictMode: true,
 };

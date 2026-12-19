@@ -5,6 +5,7 @@ import { useState } from "react";
 import { keyLink, type KeyGift } from "@/lib/key";
 import type { Answers } from "@/lib/engine";
 import type { Mode } from "@/lib/types";
+import { decodeDrawing, drawOnCanvas, encodeDrawing, svgPath, type Stroke } from "@/lib/drawing";
 
 type Props = {
   n: number;
@@ -12,13 +13,14 @@ type Props = {
   mode: Mode;
   nome: string;
   answers: Answers;
+  drawing?: Stroke[] | null;
   received?: KeyGift | null;
   onAgain: () => void;
 };
 
 const nothing = "(niente, stavolta)";
 
-export default function EndCard({ n, porta, mode, nome, answers, received, onAgain }: Props) {
+export default function EndCard({ n, porta, mode, nome, answers, drawing, received, onAgain }: Props) {
   const [toast, setToast] = useState("");
   const [link, setLink] = useState("");
   const flash = (t: string) => {
@@ -27,10 +29,12 @@ export default function EndCard({ n, porta, mode, nome, answers, received, onAga
   };
 
   const left = answers.lasciato;
+  const disegno = drawing?.length ? encodeDrawing(drawing) : undefined;
+  const receivedDrawing = decodeDrawing(received?.disegno);
 
   const shareKey = async () => {
     if (!left) return;
-    const url = keyLink({ chiave: left, da: nome });
+    const url = keyLink({ chiave: left, da: nome, disegno });
     setLink(url);
     const text = `Una chiave per te, da ${nome}. Ti aspetta davanti a una porta: chiudi gli occhi e aprila.`;
     if (navigator.share) {
@@ -50,7 +54,7 @@ export default function EndCard({ n, porta, mode, nome, answers, received, onAga
   };
 
   const savePostcard = async () => {
-    const blob = await drawPostcard({ n, porta, nome, answers, received });
+    const blob = await drawPostcard({ n, porta, nome, answers, received, drawing: drawing ?? null });
     if (!blob) return flash("Non riesco a creare l'immagine");
     const file = new File([blob], `soglia-passaggio-${n}.png`, { type: "image/png" });
     const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
@@ -74,7 +78,7 @@ export default function EndCard({ n, porta, mode, nome, answers, received, onAga
 
   const wa = left
     ? `https://wa.me/?text=${encodeURIComponent(
-        `Una chiave per te, da ${nome}. Ti aspetta davanti a una porta: chiudi gli occhi e aprila. ${keyLink({ chiave: left, da: nome })}`
+        `Una chiave per te, da ${nome}. Ti aspetta davanti a una porta: chiudi gli occhi e aprila. ${keyLink({ chiave: left, da: nome, disegno })}`
       )}`
     : "";
 
@@ -82,6 +86,11 @@ export default function EndCard({ n, porta, mode, nome, answers, received, onAga
     <div className="card">
       <div className="label">PASSAGGIO № {n}</div>
       <div className="name">{nome}</div>
+      {drawing && drawing.length > 0 && (
+        <svg className="drawing" viewBox="0 0 100 100" aria-label={porta === "prima" ? "La porta che hai disegnato" : "Il tuo disegno"}>
+          <path d={svgPath(drawing, 100)} />
+        </svg>
+      )}
 
       {received && (
         <>
@@ -89,6 +98,11 @@ export default function EndCard({ n, porta, mode, nome, answers, received, onAga
           <div className="v amber">
             «{received.chiave}»{received.da ? ` — da ${received.da}` : ""}
           </div>
+          {receivedDrawing && (
+            <svg className="drawing" viewBox="0 0 100 100" style={{ width: "min(36vw,140px)", opacity: 0.8 }} aria-label="Il disegno ricevuto">
+              <path d={svgPath(receivedDrawing, 100)} />
+            </svg>
+          )}
         </>
       )}
       {porta === "prima" ? (
@@ -150,6 +164,7 @@ async function drawPostcard(o: {
   nome: string;
   answers: Answers;
   received?: KeyGift | null;
+  drawing: Stroke[] | null;
 }): Promise<Blob | null> {
   try {
     await document.fonts?.ready;
@@ -190,12 +205,16 @@ async function drawPostcard(o: {
   grd.addColorStop(1, "rgba(233,151,63,0)");
   g.fillStyle = grd;
   g.fillRect(0, 0, W, 640);
-  g.font = `30px ${mono}`;
-  g.fillStyle = "#e9973f";
-  g.textAlign = "left";
-  const art = ["    _|_    ", "   (___)   ", "  /     \\  ", " |   *   | ", " |       | ", "  \\_____/  ", "   (___)   "];
-  const aw = g.measureText(art[0]).width;
-  art.forEach((r, i) => g.fillText(r, (W - aw) / 2, 190 + i * 40));
+  if (o.drawing && o.drawing.length) {
+    drawOnCanvas(g, o.drawing, W / 2 - 170, 150, 340, "#e9973f", 7);
+  } else {
+    g.font = `30px ${mono}`;
+    g.fillStyle = "#e9973f";
+    g.textAlign = "left";
+    const art = ["    _|_    ", "   (___)   ", "  /     \\  ", " |   *   | ", " |       | ", "  \\_____/  ", "   (___)   "];
+    const aw = g.measureText(art[0]).width;
+    art.forEach((r, i) => g.fillText(r, (W - aw) / 2, 190 + i * 40));
+  }
 
   g.textAlign = "center";
   g.font = `28px ${mono}`;

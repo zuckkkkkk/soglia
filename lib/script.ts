@@ -1,11 +1,13 @@
 import type { Beat, Line, Script } from "./types";
 
-// Testi originali in italiano. Struttura e meccaniche seguono "The First Door"
-// di Sleepy Planet; le parole sono riscritte da zero.
+// Testi originali in italiano. Struttura e meccaniche partono da "The First Door"
+// di Sleepy Planet; parole, interazioni e suoni sono nostri.
 
 const say = (line: Line, hold?: number): Beat => ({ say: line, hold });
 const sp = (s: string, p: string): Line => ({ s, p });
 const pause = (ms: number): Beat => ({ pause: ms });
+
+const TONO_BASE = "calmo e vicino, come chi parla piano a qualcuno che ha gli occhi chiusi";
 
 export const primaPorta: Script = {
   id: "prima",
@@ -14,6 +16,9 @@ export const primaPorta: Script = {
     {
       id: "messaggio",
       title: "UN MESSAGGIO",
+      amb: ["drone"],
+      reverb: 0.08,
+      tone: "accogliente, sorridente, sottovoce",
       beats: [
         say("Ciao.", 500),
         say(
@@ -34,7 +39,13 @@ export const primaPorta: Script = {
             "E vale anche per quello che immaginano gli altri. Niente correzioni."
           )
         ),
-        say(sp("Puoi fermarti quando vuoi.", "Potete fermarvi quando volete."), 600),
+        say(
+          sp(
+            "Se hai le cuffie, mettile: i suoni ti gireranno intorno.",
+            "Mettete il telefono in mezzo e alzate il volume: i suoni vi gireranno intorno."
+          ),
+          500
+        ),
         say(
           sp(
             "Ogni tanto sentirai un rintocco: apri gli occhi, solo per un attimo.",
@@ -43,8 +54,8 @@ export const primaPorta: Script = {
         ),
         say(
           sp(
-            "Vuol dire che la pagina ti chiede di scrivere o di toccare qualcosa.",
-            "Vuol dire che la pagina vi chiede di scrivere o di toccare qualcosa."
+            "Vorrà dire che la porta ti chiede di fare qualcosa: toccare, disegnare, bussare.",
+            "Vorrà dire che la porta vi chiede di fare qualcosa: toccare, disegnare, bussare."
           ),
           1200
         ),
@@ -53,17 +64,28 @@ export const primaPorta: Script = {
     {
       id: "buio",
       title: "IL BUIO",
+      amb: ["drone", "heart"],
+      reverb: 0.15,
+      tone: "lento, sommesso, con lunghe pause",
       beats: [
-        say("Bene.", 700),
+        say("Bene.", 600),
+        say(sp("Chiudi gli occhi.", "Chiudete gli occhi."), 900),
+        say(sp("Facciamo due respiri insieme. Inspira...", "Facciamo due respiri insieme. Inspirate..."), 200),
+        { fx: "inhale", ms: 3800 },
+        say(sp("...ed espira.", "...ed espirate."), 200),
+        { fx: "exhale", ms: 5200 },
+        say("Ancora una volta.", 200),
+        { fx: "inhale", ms: 3800 },
+        { fx: "exhale", ms: 5200 },
         say(
           sp(
-            "Chiudi gli occhi, e immagina di trovarti in un buio totale.",
-            "Chiudete gli occhi, e immaginate di trovarvi in un buio totale."
+            "Adesso immagina di trovarti in un buio totale.",
+            "Adesso immaginate di trovarvi in un buio totale."
           ),
-          1800
+          1500
         ),
         say(sp("Non vedi niente.", "Non vedete niente."), 400),
-        say(sp("Non senti niente.", "Non sentite niente."), 400),
+        say(sp("Non senti niente. Solo un battito, lontano.", "Non sentite niente. Solo un battito, lontano."), 600),
         say(sp("Non hai un corpo.", "Non avete un corpo."), 1800),
         say("Niente.", 1600),
         say(
@@ -78,7 +100,7 @@ export const primaPorta: Script = {
             "Non sai come ti chiami. Non sai da dove vieni, né chi ti aspetta a casa.",
             "Non sapete come vi chiamate. Non sapete da dove venite, né chi vi aspetta a casa."
           ),
-          2600
+          2400
         ),
         say("Niente di niente.", 1800),
       ],
@@ -86,6 +108,9 @@ export const primaPorta: Script = {
     {
       id: "corridoio",
       title: "IL CORRIDOIO",
+      amb: ["room", "wind", "clock"],
+      reverb: 0.3,
+      tone: TONO_BASE,
       beats: [
         say("Poi, piano piano, il buio comincia a schiarirsi.", 900),
         say(
@@ -96,26 +121,29 @@ export const primaPorta: Script = {
           900
         ),
         say("Su una parete, una fila di porte. Nessuna uguale all'altra.", 900),
-        say("Sull'altra, finestre altissime.", 500),
-        say(
-          "Fuori non c'è un paesaggio: solo un cielo bianco e immobile, come un foglio ancora da scrivere.",
-          1500
-        ),
+        say("Sull'altra, finestre altissime. Fuori soffia un vento che non si vede.", 900),
+        say("Oltre i vetri non c'è un paesaggio: solo un cielo bianco e immobile, come un foglio ancora da scrivere.", 1400),
         say("Eppure da lì entra una luce calda, che disegna dei rettangoli sul pavimento.", 1000),
         say(
           sp(
-            "Abbassi lo sguardo sul pavimento, poi ancora più giù, e vedi due piedi. Sono i tuoi.",
-            "Abbassate lo sguardo sul pavimento, poi ancora più giù, e vedete dei piedi. Sono i vostri."
+            "Abbassi lo sguardo, e vedi due piedi. Sono i tuoi.",
+            "Abbassate lo sguardo, e vedete dei piedi. Sono i vostri."
           ),
-          900
+          700
         ),
-        say(sp("Hai di nuovo un corpo.", "Avete di nuovo un corpo."), 500),
+        say(sp("Fai qualche passo.", "Fate qualche passo."), 200),
+        { fx: "steps" },
+        pause(2600),
+        say(sp("Il pavimento scricchiola. Hai di nuovo un corpo.", "Il pavimento scricchiola. Avete di nuovo un corpo."), 500),
         say(sp("Ma chi sei, ancora non lo sai.", "Ma chi siete, ancora non lo sapete."), 1600),
       ],
     },
     {
       id: "lanterna",
       title: "LA LANTERNA",
+      amb: ["room", "wind", "crackle"],
+      reverb: 0.25,
+      tone: "caldo, complice, un filo di sorriso",
       beats: [
         say(
           sp(
@@ -124,6 +152,7 @@ export const primaPorta: Script = {
           ),
           900
         ),
+        say("La senti? La fiamma crepita piano."),
         say("Nemmeno io mi ricordo come mi chiamo."),
         say(
           sp(
@@ -145,32 +174,46 @@ export const primaPorta: Script = {
     {
       id: "lanterna2",
       title: "LA LANTERNA",
+      amb: ["room", "wind", "crackle"],
+      reverb: 0.25,
+      tone: "caldo, complice, un filo di sorriso",
       beats: [
         say(sp("{nome}. Mi piace.", "{nome}. Mi piacciono."), 800),
-        say("Ah, una cosa su questa lanterna:"),
-        say("la sua luce a volte cala, e a volte cresce.", 500),
+        say("Ah, una cosa su questa lanterna: la sua luce a volte cala, e a volte cresce.", 500),
         say(
           sp(
             "Non so bene perché. So solo che dovevo dirtelo.",
             "Non so bene perché. So solo che dovevo dirvelo."
           ),
-          1600
+          1200
+        ),
+        say("In questo corridoio ci sono tante porte, ma una sola è quella giusta."),
+        say(sp("Per trovarla ti serve la lanterna.", "Per trovarla vi serve la lanterna."), 600),
+        say(
+          sp(
+            "Al rintocco apri gli occhi e muovi la luce lungo la parete. Oppure tienili chiusi, e segui il suono: più ti avvicini, più la porta si fa sentire.",
+            "Al rintocco aprite gli occhi e muovete la luce lungo la parete. Oppure teneteli chiusi, e seguite il suono: più vi avvicinate, più la porta si fa sentire."
+          )
         ),
       ],
+      ask: {
+        type: "seek",
+        label: "CERCA LA PORTA",
+        title: sp(
+          "Muovi la lanterna lungo la parete: trascina il dito, o gira il telefono.",
+          "Muovete la lanterna lungo la parete: trascinate il dito, o girate il telefono."
+        ),
+      },
     },
     {
       id: "porta",
       title: "UNA PORTA",
+      amb: ["room", "crackle"],
+      reverb: 0.22,
+      tone: "curioso, meravigliato, sottovoce",
       beats: [
-        say(
-          sp(
-            "Senti, qui alla nostra sinistra c'è una porta. La vedi?",
-            "Sentite, qui alla nostra sinistra c'è una porta. La vedete?"
-          ),
-          2200
-        ),
-        say("Sì?", 300),
-        say("Bene.", 700),
+        say("Eccola.", 900),
+        say(sp("Chiudi di nuovo gli occhi, e guardala bene.", "Chiudete di nuovo gli occhi, e guardatela bene."), 1500),
         say("Com'è fatta?", 1200),
         say("Di che cosa è fatta?", 1200),
         say(
@@ -179,27 +222,85 @@ export const primaPorta: Script = {
             "Se vi va, descrivetela ad alta voce. Anche a turno."
           )
         ),
-        pause(7000),
+        pause(6500),
         say("Sì.", 300),
         say("Va bene.", 700),
+        say(
+          sp(
+            "Adesso, al rintocco, disegnala. Con il dito, come viene. Non serve che sia bella.",
+            "Adesso, al rintocco, disegnatela. Con il dito, chi tiene il telefono, come viene. Non serve che sia bella."
+          )
+        ),
+      ],
+      ask: {
+        type: "draw",
+        label: "DISEGNA LA PORTA",
+        title: sp("Disegna la porta che hai visto.", "Disegnate la porta che avete visto."),
+      },
+    },
+    {
+      id: "porta2",
+      title: "UNA PORTA",
+      amb: ["room", "crackle"],
+      reverb: 0.22,
+      tone: "curioso, meravigliato, sottovoce",
+      beats: [
+        say(sp("Bene. Chiudi gli occhi.", "Bene. Chiudete gli occhi."), 1200),
         say("E la maniglia? Com'è?", 900),
         say("Fredda? Liscia? Consumata?"),
-        pause(6000),
+        pause(5500),
         say("Ecco.", 300),
-        say("Sì, adesso la vedo anch'io.", 1000),
+        say("Sì, adesso la vedo anch'io.", 900),
+        say(sp("Prima di aprire, però, bussa. Tre colpi.", "Prima di aprire, però, bussate. Tre colpi.")),
+      ],
+      ask: {
+        type: "knock",
+        label: "BUSSA",
+        title: sp("Bussa tre volte: tocca la porta.", "Bussate tre volte: toccate la porta."),
+      },
+    },
+    {
+      id: "porta3",
+      title: "LA PORTA",
+      amb: ["room", "crackle"],
+      reverb: 0.22,
+      tone: "sottovoce, quasi un segreto",
+      beats: [
+        say(sp("Hai sentito?", "Avete sentito?"), 900),
+        say("Qualcuno, o qualcosa, ha risposto.", 1600),
         say(sp("Allora te lo chiedo: la apri?", "Allora ve lo chiedo: la aprite?")),
       ],
-      ask: { type: "door", label: "LA PORTA", yes: "oltre", no: "calma" },
+      ask: { type: "door", label: "LA PORTA", yes: "maniglia", no: "calma" },
+    },
+    {
+      id: "maniglia",
+      title: "LA MANIGLIA",
+      amb: ["room", "crackle"],
+      reverb: 0.22,
+      tone: TONO_BASE,
+      beats: [
+        say(sp("Metti la mano sulla maniglia.", "Mettete la mano sulla maniglia."), 700),
+        say(sp("Al rintocco, girala. Piano.", "Al rintocco, giratela. Piano.")),
+      ],
+      ask: {
+        type: "knob",
+        label: "GIRA LA MANIGLIA",
+        title: sp("Gira la maniglia: fai un mezzo giro con il dito.", "Girate la maniglia: un mezzo giro con il dito."),
+      },
+      next: "oltre",
     },
     {
       id: "oltre",
       title: "OLTRE LA PORTA",
+      amb: ["pad"],
+      reverb: 0.4,
+      tone: "lento, aperto, pieno di spazio",
       beats: [
         say(sp("Stavolta non posso venire con te.", "Stavolta non posso venire con voi."), 500),
         say(
           sp(
-            "Ma ti basta aprire la porta, e fidarti di quello che immagini.",
-            "Ma vi basta aprire la porta, e fidarvi di quello che immaginate."
+            "Ma ti basta attraversare la porta, e fidarti di quello che immagini.",
+            "Ma vi basta attraversare la porta, e fidarvi di quello che immaginate."
           ),
           900
         ),
@@ -211,8 +312,8 @@ export const primaPorta: Script = {
         ),
         say(
           sp(
-            "Guarda cosa c'è dall'altra parte, e poi torna qui da me.",
-            "Guardate cosa c'è dall'altra parte, e poi tornate qui da me."
+            "Prenditi tutto il tempo che vuoi. Quando hai finito, torna qui da me e tocca la lanterna.",
+            "Prendetevi tutto il tempo che volete. Quando avete finito, tornate qui da me e toccate la lanterna."
           ),
           600
         ),
@@ -221,8 +322,8 @@ export const primaPorta: Script = {
         type: "touch",
         label: "OLTRE LA PORTA",
         title: sp(
-          "Apri la porta. Fidati di quello che immagini.",
-          "Aprite la porta. Fidatevi di quello che immaginate."
+          "Attraversa la porta. Fidati di quello che immagini.",
+          "Attraversate la porta. Fidatevi di quello che immaginate."
         ),
         button: "TOCCA LA LANTERNA PER TORNARE",
       },
@@ -231,26 +332,51 @@ export const primaPorta: Script = {
     {
       id: "ritorno",
       title: "DI NUOVO QUI",
+      amb: ["room", "wind", "crackle"],
+      reverb: 0.25,
+      tone: "contento, affettuoso",
       beats: [
         say(sp("Ah, eccoti.", "Ah, eccovi."), 700),
         say(
           sp(
-            "Muoio dalla curiosità di sapere cosa hai trovato,",
-            "Muoio dalla curiosità di sapere cosa avete trovato,"
-          )
+            "Muoio dalla curiosità di sapere cosa hai trovato, ma me lo racconterai dopo.",
+            "Muoio dalla curiosità di sapere cosa avete trovato, ma me lo racconterete dopo."
+          ),
+          700
         ),
-        say(sp("ma me lo racconterai dopo.", "ma me lo racconterete dopo."), 700),
-        { fx: "brighten" },
-        say("Oh. La lanterna si sta facendo più luminosa.", 600),
-        say("Credo che ci resti poco tempo.", 700),
         say(
           sp(
             "C'è qualcos'altro che noti? Un suono, un odore, una sensazione?",
             "C'è qualcos'altro che notate? Un suono, un odore, una sensazione?"
           )
         ),
-        pause(8000),
-        say("Bene.", 900),
+        pause(7000),
+        say("Bene.", 700),
+        { fx: "brighten" },
+        say("Guarda: la lanterna vuole crescere. Credo che sia ora di andare.", 600),
+        say(
+          sp(
+            "Al rintocco, soffiaci sopra. Piano, come su una candela che non vuoi spegnere.",
+            "Al rintocco, soffiateci sopra. Piano, come su una candela che non volete spegnere."
+          )
+        ),
+      ],
+      ask: {
+        type: "blow",
+        label: "SOFFIA SULLA LANTERNA",
+        title: sp(
+          "Soffia piano verso il telefono, o tieni premuta la lanterna.",
+          "Soffiate piano verso il telefono, o tenete premuta la lanterna."
+        ),
+      },
+    },
+    {
+      id: "bianco",
+      title: "LA LUCE",
+      amb: [],
+      reverb: 0.5,
+      tone: "quasi sussurrato, pieno di luce",
+      beats: [
         { fx: "white" },
         say("Adesso la luce è fortissima.", 400),
         say("È bianca, accecante.", 400),
@@ -277,15 +403,18 @@ export const primaPorta: Script = {
     {
       id: "domande",
       title: "DUE DOMANDE",
+      amb: ["pad"],
+      reverb: 0.12,
+      tone: "grato, sereno, colloquiale",
       beats: [
         say("Grazie per averci provato davvero.", 500),
         say(
           sp(
-            "Mi piacerebbe tanto sapere cosa hai visto.",
-            "Mi piacerebbe tanto sapere cosa avete visto."
-          )
+            "Mi piacerebbe tanto sapere cosa hai visto, quindi ti faccio solo due domande.",
+            "Mi piacerebbe tanto sapere cosa avete visto, quindi vi faccio solo due domande."
+          ),
+          600
         ),
-        say(sp("Quindi ti faccio solo due domande.", "Quindi vi faccio solo due domande."), 600),
         say(
           sp(
             "In tutto questo viaggio, qual è la cosa che ti ha sorpreso di più?",
@@ -303,6 +432,9 @@ export const primaPorta: Script = {
     {
       id: "domande2",
       title: "DUE DOMANDE",
+      amb: ["pad"],
+      reverb: 0.12,
+      tone: "grato, sereno, colloquiale",
       beats: [
         say("Grazie.", 600),
         say("E adesso, l'altra domanda.", 600),
@@ -326,6 +458,9 @@ export const primaPorta: Script = {
     {
       id: "fine",
       title: "ALLA PROSSIMA",
+      amb: ["pad"],
+      reverb: 0.12,
+      tone: "grato, sereno",
       beats: [
         say("Grazie davvero.", 500),
         say("È stato bello fare questo pezzo di strada insieme.", 500),
@@ -337,6 +472,9 @@ export const primaPorta: Script = {
       id: "calma",
       title: "CON CALMA",
       branch: true,
+      amb: ["room", "crackle"],
+      reverb: 0.22,
+      tone: "comprensivo, morbido",
       beats: [
         say("Va bene. Ci sta.", 600),
         say(
@@ -368,6 +506,9 @@ export function secondaPorta(hasFrom: boolean): Script {
       {
         id: "messaggio",
         title: "UN MESSAGGIO",
+        amb: ["drone"],
+        reverb: 0.08,
+        tone: "accogliente, sorridente, sottovoce",
         beats: [
           say("Ciao.", 500),
           say(
@@ -395,14 +536,25 @@ export function secondaPorta(hasFrom: boolean): Script {
       {
         id: "buio",
         title: "IL BUIO",
+        amb: ["drone", "heart"],
+        reverb: 0.15,
+        tone: "lento, sommesso",
         beats: [
-          say(sp("Chiudi gli occhi.", "Chiudete gli occhi."), 1400),
+          say(sp("Chiudi gli occhi. Un respiro lungo.", "Chiudete gli occhi. Un respiro lungo."), 200),
+          { fx: "inhale", ms: 3800 },
+          { fx: "exhale", ms: 5200 },
           say("Di nuovo il buio. Niente da vedere, niente da sentire.", 2000),
+        ],
+      },
+      {
+        id: "corridoio",
+        title: "IL CORRIDOIO",
+        amb: ["room", "wind", "clock", "crackle"],
+        reverb: 0.3,
+        tone: TONO_BASE,
+        beats: [
           say("Poi, lentamente, il corridoio torna.", 700),
-          say(
-            "Le porte da una parte. Le finestre dall'altra. Quella luce calda sul pavimento.",
-            1200
-          ),
+          say("Le porte da una parte. Le finestre dall'altra. Quella luce calda sul pavimento.", 1200),
           say(
             sp(
               "E io, qui accanto a te, con la lanterna.",
@@ -417,13 +569,16 @@ export function secondaPorta(hasFrom: boolean): Script {
       {
         id: "chiave",
         title: "UNA CHIAVE",
+        amb: ["room", "crackle"],
+        reverb: 0.25,
+        tone: "sottovoce, come chi consegna un regalo",
         beats: [
           say(sp("{nome}. Va bene.", "{nome}. Va bene."), 700),
           say("Oggi però c'è una cosa diversa.", 600),
           say(
             sp(
-              "Davanti a una delle porte, qualcuno ha lasciato qualcosa per te.",
-              "Davanti a una delle porte, qualcuno ha lasciato qualcosa per voi."
+              "Ai piedi di una delle porte, qualcuno ha lasciato qualcosa per te.",
+              "Ai piedi di una delle porte, qualcuno ha lasciato qualcosa per voi."
             ),
             700
           ),
@@ -439,15 +594,61 @@ export function secondaPorta(hasFrom: boolean): Script {
           pause(6000),
           say(
             sp(
-              "Adesso guarda la porta lì davanti. È cambiata, per via di quello che stringi?",
-              "Adesso guardate la porta lì davanti. È cambiata, per via di quello che stringete?"
+              "Adesso cerca la porta a cui appartiene. Al rintocco, muovi la lanterna.",
+              "Adesso cercate la porta a cui appartiene. Al rintocco, muovete la lanterna."
+            )
+          ),
+        ],
+        ask: {
+          type: "seek",
+          label: "CERCA LA PORTA",
+          title: sp(
+            "Muovi la lanterna lungo la parete: trascina il dito, o gira il telefono.",
+            "Muovete la lanterna lungo la parete: trascinate il dito, o girate il telefono."
+          ),
+        },
+      },
+      {
+        id: "porta",
+        title: "LA PORTA",
+        amb: ["room", "crackle"],
+        reverb: 0.22,
+        tone: "curioso, meravigliato",
+        beats: [
+          say("Eccola.", 800),
+          say(
+            sp(
+              "Chiudi gli occhi. È cambiata, per via di quello che stringi?",
+              "Chiudete gli occhi. È cambiata, per via di quello che stringete?"
             )
           ),
           pause(6000),
+          say(sp("Al rintocco, gira la maniglia.", "Al rintocco, girate la maniglia.")),
+        ],
+        ask: {
+          type: "knob",
+          label: "GIRA LA MANIGLIA",
+          title: sp("Gira la maniglia: fai un mezzo giro con il dito.", "Girate la maniglia: un mezzo giro con il dito."),
+        },
+      },
+      {
+        id: "oltre",
+        title: "OLTRE LA PORTA",
+        amb: ["pad"],
+        reverb: 0.4,
+        tone: "lento, aperto",
+        beats: [
           say(
             sp(
-              "Aprila. Porta con te quello che ti hanno lasciato, e guarda dove ti porta.",
-              "Apritela. Portate con voi quello che vi hanno lasciato, e guardate dove vi porta."
+              "Porta con te quello che ti hanno lasciato, e guarda dove ti porta.",
+              "Portate con voi quello che vi hanno lasciato, e guardate dove vi porta."
+            ),
+            600
+          ),
+          say(
+            sp(
+              "Quando hai finito, torna qui e tocca la lanterna.",
+              "Quando avete finito, tornate qui e toccate la lanterna."
             ),
             600
           ),
@@ -456,8 +657,8 @@ export function secondaPorta(hasFrom: boolean): Script {
           type: "touch",
           label: "OLTRE LA PORTA",
           title: sp(
-            "Apri la porta. Fidati di quello che immagini.",
-            "Aprite la porta. Fidatevi di quello che immaginate."
+            "Attraversa la porta. Fidati di quello che immagini.",
+            "Attraversate la porta. Fidatevi di quello che immaginate."
           ),
           button: "TOCCA LA LANTERNA PER TORNARE",
         },
@@ -465,17 +666,37 @@ export function secondaPorta(hasFrom: boolean): Script {
       {
         id: "ritorno",
         title: "DI NUOVO QUI",
+        amb: ["room", "crackle"],
+        reverb: 0.25,
+        tone: "contento, affettuoso",
         beats: [
           say(sp("Eccoti di nuovo.", "Eccovi di nuovo."), 700),
           { fx: "brighten" },
-          say("La lanterna si sta già accendendo. Non abbiamo molto tempo.", 700),
           say(
             sp(
               "Guardati intorno un'ultima volta. Cosa ti porti via?",
               "Guardatevi intorno un'ultima volta. Cosa vi portate via?"
             )
           ),
-          pause(7000),
+          pause(6000),
+          say(sp("Adesso soffia sulla lanterna, piano.", "Adesso soffiate sulla lanterna, piano.")),
+        ],
+        ask: {
+          type: "blow",
+          label: "SOFFIA SULLA LANTERNA",
+          title: sp(
+            "Soffia piano verso il telefono, o tieni premuta la lanterna.",
+            "Soffiate piano verso il telefono, o tenete premuta la lanterna."
+          ),
+        },
+      },
+      {
+        id: "bianco",
+        title: "LA LUCE",
+        amb: [],
+        reverb: 0.5,
+        tone: "quasi sussurrato",
+        beats: [
           { fx: "white" },
           say("La luce cresce, bianca, fino a riempire tutto.", 1600),
           say(
@@ -492,6 +713,9 @@ export function secondaPorta(hasFrom: boolean): Script {
       {
         id: "domande",
         title: "DUE DOMANDE",
+        amb: ["pad"],
+        reverb: 0.12,
+        tone: "grato, colloquiale",
         beats: [
           say("Bene. Eccoci qui.", 600),
           say(
@@ -511,6 +735,9 @@ export function secondaPorta(hasFrom: boolean): Script {
       {
         id: "domande2",
         title: "DUE DOMANDE",
+        amb: ["pad"],
+        reverb: 0.12,
+        tone: "grato, colloquiale",
         beats: [
           say("Grazie.", 600),
           say(
@@ -528,8 +755,31 @@ export function secondaPorta(hasFrom: boolean): Script {
         },
       },
       {
+        id: "disegno",
+        title: "UN DISEGNO",
+        amb: ["pad"],
+        reverb: 0.12,
+        tone: "grato, colloquiale",
+        beats: [
+          say(
+            sp(
+              "Un'ultima cosa: al rintocco, disegna quello che hai trovato. Viaggerà insieme alla tua chiave.",
+              "Un'ultima cosa: al rintocco, disegnate quello che avete trovato. Viaggerà insieme alla vostra chiave."
+            )
+          ),
+        ],
+        ask: {
+          type: "draw",
+          label: "UN DISEGNO",
+          title: sp("Disegna quello che hai trovato.", "Disegnate quello che avete trovato."),
+        },
+      },
+      {
         id: "fine",
         title: "ALLA PROSSIMA",
+        amb: ["pad"],
+        reverb: 0.12,
+        tone: "grato, sereno",
         beats: [
           say("Quello che hai lasciato aspetterà qualcun altro, davanti a una porta.", 600),
           say("Ci vediamo alla prossima.", 1400),

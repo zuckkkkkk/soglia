@@ -55,7 +55,10 @@ function Come() {
       <ol>
         <li>Volume su. Cuffie se giochi da solo; se siete in più, telefono in mezzo al tavolo in vivavoce.</li>
         <li>Scegli &quot;da solo&quot; o &quot;in compagnia&quot;, premi avvia e chiudi gli occhi. La voce ti guida.</li>
-        <li>Quando senti il rintocco apri gli occhi un momento: la pagina ti chiede un nome, un sì o un no, o di toccare la lanterna.</li>
+        <li>
+          Quando senti il rintocco apri gli occhi un momento: la porta ti chiede di fare qualcosa. Cercarla muovendo la lanterna (col dito o
+          girando il telefono, o anche a occhi chiusi seguendo il suono), disegnarla, bussare, girare la maniglia, soffiare sulla lanterna.
+        </li>
         <li>Alla fine ci sono due domande. Puoi rispondere a voce (se il telefono lo permette), scrivere o saltare.</li>
       </ol>
 
@@ -78,7 +81,8 @@ function Come() {
 
       <h3>Consigli</h3>
       <ul>
-        <li>Seduti comodi, luce bassa. Dieci minuti senza interruzioni.</li>
+        <li>Seduti comodi, luce bassa. Un quarto d&apos;ora senza interruzioni.</li>
+        <li>Con le cuffie i suoni sono binaurali: il vento arriva dalle finestre, la fiamma è accanto a te, la porta risponde da dietro.</li>
         <li>Non correggete quello che immaginano gli altri. Se uno dice che la porta è di gelatina, è di gelatina.</li>
         <li>Puoi mettere in pausa, saltare una scena o fermarti quando vuoi con i comandi in basso.</li>
       </ul>
@@ -99,13 +103,14 @@ function Info() {
         sostienilo.
       </p>
       <p>
-        La struttura del viaggio è la stessa; i testi sono riscritti in italiano da zero, e la voce è quella del tuo dispositivo
-        (sintesi vocale), quindi cambia da telefono a telefono. Nelle impostazioni puoi scegliere la voce italiana che preferisci.
+        La struttura del viaggio parte da lì; testi, interazioni e suoni sono nuovi. La voce narrante è generata (ElevenLabs o OpenAI,
+        se chi ospita il gioco ha messo una chiave); altrimenti si usa la voce del telefono. I suoni sono sintetizzati dal vivo.
       </p>
       <h3>Privacy</h3>
       <p>
-        Non c&apos;è nessun server. Nomi, risposte e passaggi restano nel tuo browser. La dettatura usa il riconoscimento vocale del
-        sistema (su alcuni browser passa dai servizi di Google o Apple). Le chiavi che mandi agli amici viaggiano dentro il link.
+        Nomi, risposte, disegni e passaggi restano nel tuo browser. Il server genera solo la voce delle battute del copione (il tuo
+        nome di viaggio compreso, per pronunciarlo). Il microfono serve per soffiare sulla lanterna e per dettare: niente viene
+        registrato. Le chiavi che mandi agli amici viaggiano dentro il link.
       </p>
     </>
   );

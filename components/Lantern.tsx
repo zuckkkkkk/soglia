@@ -14,12 +14,13 @@ const ART = [
 
 type Props = {
   level?: number; // 0..1
+  ms?: number; // durata della transizione della luce
   ring?: boolean;
   onPress?: () => void;
   label?: string;
 };
 
-export default function Lantern({ level = 0.55, ring = false, onPress, label }: Props) {
+export default function Lantern({ level = 0.55, ms = 2000, ring = false, onPress, label }: Props) {
   const glow = 0.25 + level * 0.9;
   const scale = 0.85 + level * 0.45;
   const art = (
@@ -41,7 +42,10 @@ export default function Lantern({ level = 0.55, ring = false, onPress, label }: 
   const cls = "lantern" + (ring ? " ringed" : "") + (onPress ? " press" : "");
   const inner = (
     <>
-      <span className="glow" style={{ opacity: glow, transform: `scale(${scale})` }} />
+      <span
+        className="glow"
+        style={{ opacity: glow, transform: `scale(${scale})`, transitionDuration: `${ms}ms, ${ms}ms`, transitionTimingFunction: "ease-in-out" }}
+      />
       <span className="ring" />
       {art}
     </>

@@ -1,11 +1,15 @@
 // Motore del passaggio: legge il copione scena per scena, fa parlare la voce,
-// scopre i sottotitoli parola per parola, gestisce pause, salti e domande.
+// scopre i sottotitoli parola per parola, accende i suoni d'ambiente, gestisce pause,
+// salti e interazioni.
 
 import type { AnswerField, Ask, Ctx, Ending, Scene, Script } from "./types";
-import { render } from "./types";
+import { hasVars, render } from "./types";
 import { speak, stopVoice, wordMs } from "./voice";
-import { chime, glitch, swell } from "./sound";
+import { breath, chime, glitch, setAmbience, setReverb, steps, swell, whoosh } from "./sound";
 import type { Settings } from "./storage";
+import type { CloudNarrator, LineReq } from "./narrator";
+import { lineId, type ScriptKey } from "./voce/lines";
+import type { Stroke } from "./drawing";
 
 export type Phase = "idle" | "beats" | "ask" | "end";
 
@@ -15,6 +19,7 @@ export type EngineState = {
   label: string;
   line: { words: string[]; shown: number; key: boolean } | null;
   lantern: number; // 0..1
+  lanternMs: number; // durata della transizione della luce
   white: boolean;
   paused: boolean;
   progress: number; // 0..1
@@ -22,6 +27,7 @@ export type EngineState = {
   ask: Ask | null;
   ending: Ending | null;
   voiceFailed: boolean;
+  loading: boolean;
 };
 
 export type Answers = Partial<Record<AnswerField, string>>;
@@ -32,9 +38,12 @@ export class Engine {
   state: EngineState;
   ctx: Ctx;
   answers: Answers = {};
+  drawing: Stroke[] | null = null;
   opened = false;
   private script: Script;
+  private key: ScriptKey;
   private settings: Settings;
+  private cloud: CloudNarrator | null;
   private onChange: (s: EngineState) => void;
   private token = 0;
   private sceneIdx = 0;
@@ -42,10 +51,19 @@ export class Engine {
   private voiceErrors = 0;
   private mainPath: string[];
 
-  constructor(script: Script, ctx: Ctx, settings: Settings, onChange: (s: EngineState) => void) {
+  constructor(
+    script: Script,
+    key: ScriptKey,
+    ctx: Ctx,
+    settings: Settings,
+    cloud: CloudNarrator | null,
+    onChange: (s: EngineState) => void
+  ) {
     this.script = script;
+    this.key = key;
     this.ctx = ctx;
     this.settings = settings;
+    this.cloud = cloud;
     this.onChange = onChange;
     this.mainPath = script.scenes.filter((s) => !s.branch).map((s) => s.id);
     this.state = {
@@ -54,6 +72,7 @@ export class Engine {
       label: script.title,
       line: null,
       lantern: LANTERN_BASE,
+      lanternMs: 2000,
       white: false,
       paused: false,
       progress: 0,
@@ -61,6 +80,7 @@ export class Engine {
       ask: null,
       ending: null,
       voiceFailed: false,
+      loading: false,
     };
   }
 
@@ -82,12 +102,18 @@ export class Engine {
     const sc = this.script.scenes[idx];
     const frac = sc.beats.length ? beat / sc.beats.length : 1;
     let pos = this.mainPath.indexOf(sc.id);
-    if (pos < 0) pos = this.mainPath.indexOf("porta") + 1; // ramo "non oggi"
+    if (pos < 0) pos = Math.max(0, this.mainPath.indexOf("porta3")) + 1; // ramo "non oggi"
     return Math.min(1, (pos + frac) / this.mainPath.length);
   }
 
+  get usingCloud() {
+    return !!this.cloud && !this.state.voiceFailed && this.settings.voiceOn;
+  }
+
   updateSettings(s: Settings) {
+    const musicChanged = s.music !== this.settings.music;
     this.settings = s;
+    if (musicChanged && this.state.phase !== "idle") setAmbience(s.music ? (this.scene.amb ?? []) : []);
   }
 
   start(sceneId?: string) {
@@ -97,18 +123,22 @@ export class Engine {
   stop() {
     this.token++;
     stopVoice();
+    this.cloud?.cancel();
+    setAmbience([]);
     this.set({ phase: "idle", line: null, ask: null, paused: false, white: false });
   }
 
   pause() {
     if (this.state.phase !== "beats" || this.state.paused) return;
     this.set({ paused: true });
-    stopVoice();
+    if (this.usingCloud) this.cloud!.pause();
+    else stopVoice();
   }
 
   resume() {
     if (!this.state.paused) return;
     this.set({ paused: false });
+    if (this.usingCloud) this.cloud!.resume();
   }
 
   togglePause() {
@@ -116,23 +146,24 @@ export class Engine {
     else this.pause();
   }
 
-  /** Salta al termine della scena corrente (domanda o scena dopo). */
+  /** Salta al termine della scena corrente (interazione o scena dopo). */
   skip() {
     if (this.state.phase !== "beats") return;
     this.token++;
     stopVoice();
-    // applica gli effetti rimasti, così lo stato visivo resta coerente
+    this.cloud?.cancel();
     let lantern = this.state.lantern;
     let white = this.state.white;
     for (const b of this.scene.beats.slice(this.beatIdx)) {
       if ("fx" in b) {
         if (b.fx === "brighten") lantern = 0.85;
         if (b.fx === "dim") lantern = 0.3;
+        if (b.fx === "inhale" || b.fx === "exhale") lantern = LANTERN_BASE;
         if (b.fx === "white") (white = true), (lantern = 1);
         if (b.fx === "unwhite") (white = false), (lantern = LANTERN_BASE);
       }
     }
-    this.set({ lantern, white, paused: false });
+    this.set({ lantern, lanternMs: 800, white, paused: false });
     this.finishScene(this.token);
   }
 
@@ -140,44 +171,100 @@ export class Engine {
     this.goScene(this.indexOf(id), true);
   }
 
-  /** Risposta alla domanda corrente. */
-  answer(value?: string) {
+  /** Risposta all'interazione corrente. */
+  answer(value?: string, data?: unknown) {
     const ask = this.state.ask;
     if (!ask || this.state.phase !== "ask") return;
-    if (ask.type === "name") {
-      this.ctx = { ...this.ctx, nome: value || this.ctx.nome };
-      return this.goNext();
-    }
-    if (ask.type === "door") {
-      this.opened = value === "yes";
-      return this.goScene(this.indexOf(value === "yes" ? ask.yes : ask.no), true);
-    }
-    if (ask.type === "touch") {
-      this.opened = true;
-      return this.goNext();
-    }
-    if (ask.type === "question") {
-      if (value && value.trim()) this.answers[ask.field] = value.trim();
-      return this.goNext();
+    switch (ask.type) {
+      case "name":
+        this.ctx = { ...this.ctx, nome: value || this.ctx.nome };
+        return this.goNext();
+      case "door":
+        this.opened = value === "yes";
+        return this.goScene(this.indexOf(value === "yes" ? ask.yes : ask.no), true);
+      case "question":
+        if (value && value.trim()) this.answers[ask.field] = value.trim();
+        return this.goNext();
+      case "draw":
+        if (Array.isArray(data) && data.length) this.drawing = data as Stroke[];
+        return this.goNext();
+      case "knob":
+        this.opened = true;
+        return this.goNext();
+      case "blow":
+        this.set({ lantern: 1, lanternMs: 1200 });
+        return this.goNext();
+      default:
+        return this.goNext();
     }
   }
 
-  private goNext() {
-    const sc = this.scene;
-    if (sc.next) return this.goScene(this.indexOf(sc.next), true);
-    let i = this.sceneIdx + 1;
+  private nextIndex(from: number): number {
+    const sc = this.script.scenes[from];
+    if (sc.next) return this.indexOf(sc.next);
+    let i = from + 1;
     while (i < this.script.scenes.length && this.script.scenes[i].branch) i++;
+    return i;
+  }
+
+  private goNext() {
+    const i = this.nextIndex(this.sceneIdx);
     if (i >= this.script.scenes.length) return this.set({ phase: "end", ending: "card", ask: null });
     this.goScene(i, true);
+  }
+
+  private req(sceneIdx: number, beatIdx: number): LineReq | null {
+    const sc = this.script.scenes[sceneIdx];
+    const b = sc?.beats[beatIdx];
+    if (!b || !("say" in b)) return null;
+    if (hasVars(b.say) && !this.ctx.nome && /\{nome\}/.test(JSON.stringify(b.say))) return null;
+    return {
+      id: lineId(this.key, sc.id, beatIdx),
+      text: render(b.say, this.ctx),
+      vars: { nome: this.ctx.nome, chiave: this.ctx.chiave, da: this.ctx.da },
+    };
+  }
+
+  /** Prepara la voce della scena e delle prime battute delle scene dopo. */
+  private prefetchFrom(idx: number) {
+    if (!this.usingCloud) return;
+    const out: LineReq[] = [];
+    const sc = this.script.scenes[idx];
+    sc.beats.forEach((_, j) => {
+      const r = this.req(idx, j);
+      if (r) out.push(r);
+    });
+    const nexts = new Set<number>();
+    if (sc.ask?.type === "door") {
+      nexts.add(this.indexOf(sc.ask.yes));
+      nexts.add(this.indexOf(sc.ask.no));
+    } else nexts.add(this.nextIndex(idx));
+    for (const n of nexts) {
+      const ns = this.script.scenes[n];
+      if (!ns) continue;
+      let k = 0;
+      ns.beats.forEach((_, j) => {
+        const r = k < 3 ? this.req(n, j) : null;
+        if (r) {
+          out.push(r);
+          k++;
+        }
+      });
+    }
+    this.cloud!.prefetch(out);
   }
 
   private async goScene(idx: number, withGlitch: boolean) {
     const my = ++this.token;
     stopVoice();
+    this.cloud?.cancel();
     this.sceneIdx = idx;
     this.beatIdx = 0;
     const sc = this.scene;
     const first = this.state.phase === "idle";
+    if (this.settings.music) setAmbience(sc.amb ?? []);
+    setReverb(sc.reverb ?? 0.15);
+    this.prefetchFrom(idx);
     this.set({
       phase: "beats",
       sceneId: sc.id,
@@ -190,7 +277,7 @@ export class Engine {
       glitchAt: withGlitch && !first ? Date.now() : this.state.glitchAt,
     });
     if (withGlitch && !first) glitch();
-    await this.sleep(first ? 1200 : 1100, my);
+    await this.sleep(first ? 1400 : 1100, my);
 
     for (let b = 0; b < sc.beats.length; b++) {
       if (my !== this.token) return;
@@ -198,18 +285,12 @@ export class Engine {
       this.set({ progress: this.progressFor(idx, b) });
       const beat = sc.beats[b];
       if ("say" in beat) {
-        await this.say(render(beat.say, this.ctx), !!beat.key, my);
+        await this.say(render(beat.say, this.ctx), !!beat.key, my, idx, b);
         await this.sleep(beat.hold ?? 650, my);
       } else if ("pause" in beat) {
         await this.sleep(beat.pause, my);
       } else if ("fx" in beat) {
-        if (beat.fx === "brighten") this.set({ lantern: 0.85 });
-        if (beat.fx === "dim") this.set({ lantern: 0.3 });
-        if (beat.fx === "white") {
-          swell(7);
-          this.set({ lantern: 1, white: true });
-        }
-        if (beat.fx === "unwhite") this.set({ white: false, lantern: LANTERN_BASE });
+        await this.fx(beat.fx, beat.ms, my);
       }
     }
     if (my !== this.token) return;
@@ -217,12 +298,39 @@ export class Engine {
     this.finishScene(my);
   }
 
+  private async fx(fx: string, ms: number | undefined, my: number) {
+    switch (fx) {
+      case "brighten":
+        return this.set({ lantern: 0.85, lanternMs: 2500 });
+      case "dim":
+        return this.set({ lantern: 0.3, lanternMs: 2500 });
+      case "white":
+        swell(7);
+        return this.set({ lantern: 1, lanternMs: 1500, white: true });
+      case "unwhite":
+        return this.set({ white: false, lantern: LANTERN_BASE, lanternMs: 2000 });
+      case "inhale":
+      case "exhale": {
+        const d = ms ?? 4000;
+        breath(fx === "inhale", d);
+        this.set({ lantern: fx === "inhale" ? 1 : 0.3, lanternMs: d });
+        await this.sleep(d, my);
+        if (fx === "exhale") this.set({ lantern: LANTERN_BASE, lanternMs: 1500 });
+        return;
+      }
+      case "steps":
+        return steps(6);
+      case "whoosh":
+        return whoosh();
+    }
+  }
+
   private finishScene(my: number) {
     if (my !== this.token) return;
     const sc = this.scene;
     if (sc.ask) {
       chime();
-      this.set({ phase: "ask", ask: sc.ask, label: sc.ask.label, progress: this.progressFor(this.sceneIdx, sc.beats.length) });
+      this.set({ phase: "ask", ask: sc.ask, label: sc.ask.label, line: null, progress: this.progressFor(this.sceneIdx, sc.beats.length) });
       return;
     }
     if (sc.end) {
@@ -246,8 +354,51 @@ export class Engine {
     }
   }
 
-  private async say(text: string, key: boolean, my: number) {
+  private readingMs(words: string[]) {
+    return words.reduce((t, w) => t + wordMs(w, this.settings.rate || 1), 0) + 200;
+  }
+
+  /** Sottotitoli a tempo stimato, per quando non c'è voce o la voce si inceppa. */
+  private async revealByTime(words: string[], key: boolean, my: number) {
+    let shown = 0;
+    for (const w of words) {
+      if (my !== this.token) return;
+      await this.waitWhilePaused(my);
+      shown++;
+      this.set({ line: { words, shown, key } });
+      await this.sleep(wordMs(w, this.settings.rate || 1), my);
+    }
+  }
+
+  private async say(text: string, key: boolean, my: number, sceneIdx: number, beatIdx: number) {
     const words = text.split(/\s+/).filter(Boolean);
+    await this.waitWhilePaused(my);
+    if (my !== this.token) return;
+    this.set({ line: { words, shown: 0, key } });
+
+    // 1. voce "vera" dal server
+    if (this.usingCloud) {
+      const req = this.req(sceneIdx, beatIdx) ?? { id: lineId(this.key, this.scene.id, beatIdx), text, vars: {} };
+      let shown = 0;
+      this.set({ loading: true });
+      const r = await this.cloud!.speak(req, (n) => {
+        if (my !== this.token || n <= shown) return;
+        shown = Math.min(words.length, n);
+        if (this.state.loading) this.set({ loading: false });
+        this.set({ line: { words, shown, key } });
+      });
+      this.set({ loading: false });
+      if (my !== this.token || r === "cancel") return;
+      if (r === "error") {
+        this.voiceErrors++;
+        if (this.voiceErrors >= 3) this.set({ voiceFailed: true });
+        await this.revealByTime(words, key, my);
+      } else this.voiceErrors = 0;
+      if (my === this.token) this.set({ line: { words, shown: words.length, key } });
+      return;
+    }
+
+    // 2. voce del dispositivo (o solo sottotitoli)
     const offsets: number[] = [];
     {
       let pos = 0;
@@ -258,23 +409,18 @@ export class Engine {
       }
     }
     const rate = this.settings.rate || 1;
-
     for (;;) {
       if (my !== this.token) return;
       await this.waitWhilePaused(my);
       if (my !== this.token) return;
       this.set({ line: { words, shown: 0, key } });
-
       let boundary = false;
       let shown = 0;
       const show = (n: number) => {
-        if (my !== this.token || this.state.paused) return;
-        if (n <= shown) return;
+        if (my !== this.token || this.state.paused || n <= shown) return;
         shown = Math.min(words.length, n);
         this.set({ line: { words, shown, key } });
       };
-
-      // Sottotitoli a tempo stimato (riserva se la voce non manda gli eventi di parola).
       let timer: ReturnType<typeof setTimeout> | null = null;
       const tick = (i: number) => {
         if (boundary || i >= words.length || my !== this.token) return;
@@ -287,8 +433,8 @@ export class Engine {
       };
       timer = setTimeout(() => tick(0), 120);
 
-      const useVoice = this.settings.voiceOn && !this.state.voiceFailed;
-      if (useVoice) {
+      const deviceVoice = this.settings.voiceOn && !this.state.voiceFailed;
+      if (deviceVoice) {
         const r = await speak(text, {
           voiceURI: this.settings.voiceURI,
           rate,
@@ -310,22 +456,17 @@ export class Engine {
         if (r === "error") {
           this.voiceErrors++;
           if (this.voiceErrors >= 3) this.set({ voiceFailed: true });
-          // la voce non è partita: i sottotitoli vanno avanti a tempo di lettura
-          await this.sleep(words.reduce((t, w) => t + wordMs(w, rate), 0) + 200, my);
-        } else {
-          this.voiceErrors = 0;
-        }
+          await this.sleep(this.readingMs(words), my);
+        } else this.voiceErrors = 0;
         if (timer) clearTimeout(timer);
-        show(words.length);
-        return;
-      } else {
-        const total = words.reduce((t, w) => t + wordMs(w, rate), 0) + 200;
-        await this.sleep(total, my);
-        if (timer) clearTimeout(timer);
-        if (my !== this.token) return;
         show(words.length);
         return;
       }
+      await this.sleep(this.readingMs(words), my);
+      if (timer) clearTimeout(timer);
+      if (my !== this.token) return;
+      show(words.length);
+      return;
     }
   }
 }

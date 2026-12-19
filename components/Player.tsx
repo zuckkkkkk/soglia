@@ -9,17 +9,34 @@ import Subtitle from "./Subtitle";
 import SettingsBox from "./Settings";
 import EndCard from "./EndCard";
 import { DoorStep, NameStep, NotToday, QuestionStep, TouchStep } from "./Steps";
+import { BlowStep, DrawStep, KnobStep, KnockStep, SeekStep } from "./Interactions";
 import { Engine, type EngineState } from "@/lib/engine";
 import { chiaviDiRiserva, primaPorta, secondaPorta } from "@/lib/script";
-import { defaultSettings, getLastName, getSettings, nextCount, peekCount, saveJourney, saveSettings, setLastName, type Settings } from "@/lib/storage";
-import { startDrone, stopDrone, unlockAudio } from "@/lib/sound";
+import {
+  defaultSettings,
+  getLastName,
+  getSettings,
+  nextCount,
+  peekCount,
+  saveJourney,
+  saveSettings,
+  setLastName,
+  type Settings,
+} from "@/lib/storage";
+import { setAmbience, stopAmbience, unlockAudio } from "@/lib/sound";
 import { stopVoice, unlockVoice } from "@/lib/voice";
+import { CloudNarrator, prepareOnServer, voiceStatus, type VoiceStatus } from "@/lib/narrator";
+import { decodeDrawing, encodeDrawing, svgPath } from "@/lib/drawing";
+import { scriptKeyOf } from "@/lib/voce/lines";
 import { joinNames, pick, render, type Mode } from "@/lib/types";
 import type { KeyGift } from "@/lib/key";
 
 type Props = { porta: "prima" | "seconda"; gift?: KeyGift | null };
 
 type WakeLock = { release: () => Promise<void> };
+
+// interazioni che hanno una scena propria: la lanterna grande si nasconde
+const OWN_STAGE = new Set(["seek", "draw", "knock", "knob", "blow"]);
 
 export default function Player({ porta, gift = null }: Props) {
   const [settings, setSettings] = useState<Settings>(defaultSettings);
@@ -28,6 +45,7 @@ export default function Player({ porta, gift = null }: Props) {
   const [st, setSt] = useState<EngineState | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [received, setReceived] = useState<KeyGift | null>(gift);
+  const [vs, setVs] = useState<VoiceStatus>({ provider: null });
   const eng = useRef<Engine | null>(null);
   const saved = useRef(false);
   const autoPaused = useRef(false);
@@ -37,18 +55,25 @@ export default function Player({ porta, gift = null }: Props) {
   useEffect(() => {
     setSettings(getSettings());
     setN(peekCount());
+    voiceStatus().then(setVs);
   }, []);
 
   useEffect(() => setReceived(gift), [gift]);
+
+  const cloudOn = !!vs.provider && settings.cloud && settings.voiceOn;
+  const scriptKey = scriptKeyOf(porta, porta === "seconda" ? !!gift?.da : false);
+
+  // appena si sa la modalità, il server prepara in anticipo le battute fisse
+  useEffect(() => {
+    if (cloudOn) prepareOnServer(scriptKey, mode, settings.cloudVoice);
+  }, [cloudOn, scriptKey, mode, settings.cloudVoice]);
 
   const updateSettings = (s: Settings) => {
     setSettings(s);
     saveSettings(s);
     eng.current?.updateSettings(s);
-    if (st && st.phase !== "idle") s.music ? startDrone() : stopDrone();
   };
 
-  // luce bianca del finale: cambia i colori di tutta la pagina
   const white = !!st?.white;
   useEffect(() => {
     document.documentElement.classList.toggle("white", white);
@@ -66,8 +91,7 @@ export default function Player({ porta, gift = null }: Props) {
 
   const start = () => {
     unlockAudio();
-    unlockVoice();
-    if (settings.music) startDrone();
+    if (!cloudOn) unlockVoice();
     const num = nextCount();
     setN(num);
     saved.current = false;
@@ -76,8 +100,10 @@ export default function Player({ porta, gift = null }: Props) {
       key = gift ?? { chiave: chiaviDiRiserva[Math.floor(Math.random() * chiaviDiRiserva.length)] };
       setReceived(key);
     }
+    const sk = scriptKeyOf(porta, !!key?.da);
     const script = porta === "prima" ? primaPorta : secondaPorta(!!key?.da);
-    const e = new Engine(script, { mode, nome: "", chiave: key?.chiave, da: key?.da }, settings, (s) => setSt(s));
+    const cloud = cloudOn ? new CloudNarrator(mode, settings.cloudVoice) : null;
+    const e = new Engine(script, sk, { mode, nome: "", chiave: key?.chiave, da: key?.da }, settings, cloud, (s) => setSt(s));
     eng.current = e;
     e.start();
     requestWake();
@@ -87,7 +113,7 @@ export default function Player({ porta, gift = null }: Props) {
     eng.current?.stop();
     eng.current = null;
     stopVoice();
-    stopDrone();
+    stopAmbience();
     wake.current?.release().catch(() => {});
     wake.current = null;
     setSt(null);
@@ -107,6 +133,7 @@ export default function Player({ porta, gift = null }: Props) {
           e.pause();
         }
       } else {
+        unlockAudio();
         if (autoPaused.current) {
           autoPaused.current = false;
           e.resume();
@@ -150,9 +177,11 @@ export default function Player({ porta, gift = null }: Props) {
       sorpresa: e.answers.sorpresa,
       trovato: e.answers.trovato,
       lasciato: e.answers.lasciato,
+      disegno: e.drawing ? encodeDrawing(e.drawing) : undefined,
       ricevuta: porta === "seconda" && received ? { chiave: received.chiave, da: received.da } : undefined,
     });
-    const t = setTimeout(() => stopDrone(), 5000);
+    setAmbience(st.ending === "card" ? ["pad"] : ["room", "crackle"]);
+    const t = setTimeout(() => stopAmbience(), 9000);
     wake.current?.release().catch(() => {});
     wake.current = null;
     return () => clearTimeout(t);
@@ -173,10 +202,13 @@ export default function Player({ porta, gift = null }: Props) {
   const e = eng.current;
   const playing = !!st && st.phase !== "idle";
   const ctxMode = e?.ctx.mode ?? mode;
+  const askType = st?.phase === "ask" ? st.ask?.type : undefined;
+  const ownStage = !!askType && OWN_STAGE.has(askType);
+  const giftDrawing = porta === "seconda" ? decodeDrawing(received?.disegno) : null;
 
   return (
     <>
-      <AsciiField white={white} glitchAt={st?.glitchAt ?? 0} />
+      <AsciiField white={white} glitchAt={st?.glitchAt ?? 0} calm={ownStage} />
       <Header onOpenChange={onPanel} />
       <main className="stage">
         <div className="col">
@@ -192,20 +224,31 @@ export default function Player({ porta, gift = null }: Props) {
               setShowSettings={setShowSettings}
               settings={settings}
               updateSettings={updateSettings}
+              vs={vs}
             />
           )}
 
           {playing && st && e && st.phase !== "end" && (
             <>
               <Scramble className="label" text={`PASSAGGIO № ${n} · ${st.label}`} />
-              <Lantern
-                level={st.lantern}
-                ring={st.phase === "ask"}
-                onPress={st.phase === "ask" && st.ask?.type === "touch" ? () => e.answer() : undefined}
-                label="Tocca la lanterna per tornare"
-              />
+              {!ownStage && (
+                <Lantern
+                  level={st.lantern}
+                  ms={st.lanternMs}
+                  ring={st.phase === "ask"}
+                  onPress={askType === "touch" ? () => e.answer() : undefined}
+                  label="Tocca la lanterna per tornare"
+                />
+              )}
               {st.phase === "beats" && st.line && <Subtitle words={st.line.words} shown={st.line.shown} keyLine={st.line.key} />}
+              {st.phase === "beats" && st.line?.key && giftDrawing && (
+                <svg className="drawing" viewBox="0 0 100 100" style={{ width: "min(38vw, 150px)" }} aria-label="Il disegno che ti hanno lasciato">
+                  <path d={svgPath(giftDrawing, 100)} />
+                </svg>
+              )}
               {st.phase === "beats" && !st.line && <p className="sub" />}
+              {st.phase === "beats" && <div className="voiceload">{st.loading ? "la voce sta arrivando…" : ""}</div>}
+
               {st.phase === "ask" && st.ask?.type === "name" && (
                 <NameStep
                   mode={ctxMode}
@@ -223,9 +266,15 @@ export default function Player({ porta, gift = null }: Props) {
               {st.phase === "ask" && st.ask?.type === "question" && (
                 <QuestionStep key={st.ask.field} mode={ctxMode} title={pick(st.ask.title, ctxMode)} onDone={(t) => e.answer(t)} />
               )}
-              {st.voiceFailed && st.phase === "beats" && (
-                <p className="small">La voce non risponde: continuo con i sottotitoli.</p>
+              {st.phase === "ask" && st.ask?.type === "seek" && <SeekStep key={st.sceneId} title={pick(st.ask.title, ctxMode)} onDone={() => e.answer()} />}
+              {st.phase === "ask" && st.ask?.type === "draw" && (
+                <DrawStep key={st.sceneId} title={pick(st.ask.title, ctxMode)} onDone={(s) => e.answer(undefined, s)} />
               )}
+              {st.phase === "ask" && st.ask?.type === "knock" && <KnockStep key={st.sceneId} title={pick(st.ask.title, ctxMode)} onDone={() => e.answer()} />}
+              {st.phase === "ask" && st.ask?.type === "knob" && <KnobStep key={st.sceneId} title={pick(st.ask.title, ctxMode)} onDone={() => e.answer()} />}
+              {st.phase === "ask" && st.ask?.type === "blow" && <BlowStep key={st.sceneId} title={pick(st.ask.title, ctxMode)} onDone={() => e.answer()} />}
+
+              {st.voiceFailed && st.phase === "beats" && <p className="small">La voce non risponde: continuo con i sottotitoli.</p>}
             </>
           )}
 
@@ -238,7 +287,7 @@ export default function Player({ porta, gift = null }: Props) {
                 nome={e.ctx.nome}
                 onOpen={() => {
                   saved.current = false;
-                  e.jumpTo("oltre");
+                  e.jumpTo("maniglia");
                 }}
                 onRestart={stopAll}
               />
@@ -254,6 +303,7 @@ export default function Player({ porta, gift = null }: Props) {
                 mode={ctxMode}
                 nome={e.ctx.nome}
                 answers={e.answers}
+                drawing={e.drawing}
                 received={porta === "seconda" ? received : null}
                 onAgain={stopAll}
               />
@@ -295,6 +345,7 @@ function Intro(p: {
   setShowSettings: (b: boolean) => void;
   settings: Settings;
   updateSettings: (s: Settings) => void;
+  vs: VoiceStatus;
 }) {
   const pl = (s: string, g: string) => (p.mode === "gruppo" ? g : s);
   return (
@@ -326,26 +377,26 @@ function Intro(p: {
       </div>
       <p className="soft">
         {pl(
-          "Volume alto, cuffie se le hai. Premi avvia, chiudi gli occhi e lasciati guidare.",
-          "Volume alto, telefono in mezzo a voi. Premete avvia, chiudete gli occhi e lasciatevi guidare."
+          "Cuffie, volume alto, luce bassa. Premi avvia, chiudi gli occhi e lasciati guidare: i suoni ti gireranno intorno.",
+          "Telefono in mezzo a voi, volume alto, luce bassa. Premete avvia, chiudete gli occhi e lasciatevi guidare."
         )}
       </p>
       <p className="lead">
         {pl(
-          "Quando senti un rintocco, apri gli occhi un momento: la pagina ti chiederà di scrivere o di toccare qualcosa.",
-          "Quando sentite un rintocco, aprite gli occhi un momento: chi tiene il telefono scrive o tocca quello che serve."
+          "Al rintocco apri gli occhi: la porta ti chiederà di cercare, disegnare, bussare, soffiare.",
+          "Al rintocco aprite gli occhi: chi tiene il telefono cerca, disegna, bussa, soffia per tutti."
         )}
       </p>
       <button type="button" className="btn boxed" onClick={p.onStart} style={{ marginTop: 10 }}>
         Avvia
       </button>
       <p className="small" style={{ marginTop: 18 }}>
-        Gratis · circa {p.porta === "prima" ? "10" : "7"} minuti · tutto resta sul tuo telefono
+        Gratis · circa {p.porta === "prima" ? "15" : "10"} minuti · {p.vs.provider && p.settings.cloud ? "voce narrante vera" : "voce del dispositivo"}
       </p>
       <button type="button" className="btn ghost" onClick={() => p.setShowSettings(!p.showSettings)}>
         {p.showSettings ? "chiudi impostazioni" : "voce e suoni"}
       </button>
-      {p.showSettings && <SettingsBox value={p.settings} onChange={p.updateSettings} />}
+      {p.showSettings && <SettingsBox value={p.settings} onChange={p.updateSettings} vs={p.vs} />}
     </>
   );
 }
